@@ -1,5 +1,11 @@
 // O que todos os shaders enxergam. A mesma ordem está em src/video.cpp (struct Frame, Pass e CineBlock).
-layout(std140, binding = 0) uniform Frame {
+#ifdef VULKAN
+#define BLOCK(n) layout(std140, set = 0, binding = 10 + n)
+#define gl_VertexID gl_VertexIndex
+#else
+#define BLOCK(n) layout(std140, binding = n)
+#endif
+BLOCK(0) uniform Frame {
 	vec2 cam;            // canto da tela, em unidades do mundo
 	float zoom;          // pixels por unidade
 	float time;
@@ -14,21 +20,22 @@ layout(std140, binding = 0) uniform Frame {
 	vec4 tone_high;      // cor puxada nas luzes
 	vec4 wave;           // onda de choque: centro, raio, força
 	vec4 rift;           // rachadura no chão: centro, raio, força
-	vec4 extra;          // x = raios de sol
+	vec4 extra;
 	float sw_light, sw_shadow, sw_water, sw_mirror;
 	float sw_wind, sw_fog, sw_bloom, sw_tone;
-	float sw_crt, sw_relief, sw_rays, sw_pad;
+	float sw_crt, sw_relief, sw_rays, sw_wet;
+	float sw_shaft, sw_heat, sw_cloud, sw_pad;
 	vec4 liq_deep, liq_mid, liq_light, liq_foam;     // cores do líquido do mapa
 	vec4 liq_more;       // x: 0 água, 1 veneno, 2 lava, 3 abismo de estrelas
 };
-layout(std140, binding = 1) uniform Target {
+BLOCK(1) uniform Target {
 	vec2 pass_size;      // tamanho do alvo em pixels
 	vec2 pass_from;      // canto do alvo
 	float pass_scale;    // pixels por unidade neste alvo
 	float pass_flip;     // -1 só na janela, que o OpenGL guarda de cabeça para baixo
 	vec2 pass_pad;
 };
-layout(std140, binding = 2) uniform Cine {      // cutscene (src/cena.cpp)
+BLOCK(2) uniform Cine {      // cutscene (src/cena.cpp)
 	vec4 c_world;        // cor (0 cinza a 1 normal), claridade, tom do espaço, força do vidro
 	vec4 c_space;        // viagem, nuvens, velocidade da luz, estrelas
 	vec4 c_galaxy;       // centro, tamanho, giro
@@ -42,9 +49,9 @@ layout(std140, binding = 2) uniform Cine {      // cutscene (src/cena.cpp)
 const vec2 SCREEN = vec2(320.0, 180.0);
 
 #ifdef VERTEX
-out vec2 uv; out vec4 color; out vec4 fx;
+layout(location = 0) out vec2 uv; layout(location = 1) out vec4 color; layout(location = 2) out vec4 fx;
 #else
-in vec2 uv; in vec4 color; in vec4 fx;
+layout(location = 0) in vec2 uv; layout(location = 1) in vec4 color; layout(location = 2) in vec4 fx;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;

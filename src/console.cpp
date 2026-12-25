@@ -1,11 +1,13 @@
 // Para criar um comando, acrescente uma linha na tabela COMMANDS, no fim deste arquivo.
 #include "console.h"
+#include <filesystem>
+#include <fstream>
 #include "entrada.h"
 #include "historia.h"
 #include "hud.h"
 #include "jogo.h"
 #include "som.h"
-#include <windows.h>
+#include "teclas.h"
 #include <sstream>
 
 namespace console {
@@ -265,6 +267,8 @@ static const std::vector<Effect>& effects() {
 		{"agua", &video::on.agua, "ondas e espuma"}, {"reflexo", &video::on.reflexo, "reflexo na água"}, {"vento", &video::on.vento, "árvores e mato balançando"},
 		{"nevoa", &video::on.nevoa, "névoa e bordas escuras"}, {"brilho", &video::on.brilho, "brilho em volta das luzes"}, {"cor", &video::on.cor, "cores de cada lugar"},
 		{"relevo", &video::on.relevo, "pedras com volume e contorno aceso perto da luz"}, {"raios", &video::on.raios, "raios de sol entre as árvores"},
+		{"molhado", &video::on.molhado, "poças e pisos polidos que refletem"}, {"feixes", &video::on.feixes, "feixes de luz no ar, cortados pelas paredes"},
+		{"calor", &video::on.calor, "o ar treme onde tem lava"}, {"nuvens", &video::on.nuvens, "sombra das nuvens passando no chão"},
 		{"tubo", &video::on.tubo, "TV antiga"}};
 	return e;
 }
@@ -272,7 +276,7 @@ static std::string cmd_shader(const Args& a) {
 	std::string w = a.empty() ? "" : plain(a[0]);
 	if (w == "recarregar") {
 		std::string err;
-		if (video::reload_shaders(err)) return "Shaders compilados de novo";
+		if (video::reload_shaders(err)) return video::engine() == "vulkan" ? "Shaders relidos. No Vulkan, rode antes ferramentas/shaders.ps1" : "Shaders compilados de novo";
 		return "!" + err;
 	}
 	if (w == "tudo") {
@@ -286,6 +290,20 @@ static std::string cmd_shader(const Args& a) {
 	std::string r = w.empty() ? "" : "!";
 	for (auto& e : effects()) r += format("%s (%s): %s\n", e.name, *e.on ? "ligado" : "desligado", e.help);
 	return r + "recarregar: compila os arquivos .glsl de novo";
+}
+
+static std::string cmd_motor(const Args& a) {
+	std::string note, w = a.empty() ? "" : plain(a[0]);
+	std::string now = "Motor de agora: " + video::card();
+	video::engine(&note);
+	if (!note.empty()) now += "\nO Vulkan não abriu: " + note;
+	if (w.empty()) return now + "\nEscreva motor vulkan ou motor opengl para trocar";
+	if (w != "vulkan" && w != "opengl") return "!Use motor vulkan ou motor opengl";
+	std::filesystem::path file = std::filesystem::path(game.save_path).parent_path() / "motor.txt";
+	std::error_code e;
+	std::filesystem::create_directories(file.parent_path(), e);
+	if (!(std::ofstream(file) << w << "\n")) return "!Não consegui guardar a escolha";
+	return w == video::engine() ? "O jogo já usa " + w + " e vai continuar assim" : "Feche e abra o jogo para usar " + w;
 }
 
 static void print(const std::string& s, Col c);
@@ -460,6 +478,7 @@ static const std::vector<Command>& commands() {
 				go(game.map_id, game.arrival);
 			}
 			return format("Missão %d: %s", game.quest, game.objective().c_str()); }},
+		{"motor", "[vulkan|opengl]", "Mostra ou troca o motor de desenho. Vale ao abrir o jogo de novo.", cmd_motor, [] { return std::vector<std::string>{"vulkan", "opengl"}; }},
 		{"shader", "[efeito] [on|off]", "Liga e desliga efeitos. Sem nada, mostra a lista.", cmd_shader, [] {
 			std::vector<std::string> r = {"tudo", "recarregar"};
 			for (auto& e : effects()) r.push_back(e.name);

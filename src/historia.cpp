@@ -504,20 +504,9 @@ static Task<void> gate(Spot* s) {
 static Task<void> level_menu() {
 	int sel = 0;
 	while (true) {
-		Game::Trait t[] = {Game::VIGOR, Game::FOLEGO, Game::FORCA, Game::FE};
-		Game n = game;
-		for (auto k : t) n.trait[k]++;
-		n.level++;
-		Options o = {
-			format("Vigor %d: vida %d > %d", game.trait[0], game.max_hp(), n.max_hp()),
-			format("Fôlego %d: %d > %d", game.trait[1], (int)game.max_stamina(), (int)n.max_stamina()),
-			format("Força %d: ataque %d > %d", game.trait[2], game.attack_power(), n.attack_power()),
-			format("Fé %d: feitiço %d > %d, magia %d > %d", game.trait[3], game.magic_power(), n.magic_power(), game.max_mp(), n.max_mp()),
-			"Voltar"};
-		bool can = game.souls >= game.level_cost();
-		sel = co_await hud.menu(format("Nível %d", game.level), format("Almas: %d    Próximo nível: %d", game.souls, game.level_cost()) + (can ? "" : "\nFaltam almas. Volte com mais."), o, 0.8f, sel);
+		sel = co_await hud.traits(sel);
 		if (sel == 4) co_return;
-		if (game.level_up(t[sel])) sfx::play("levelup");
+		if (game.level_up((Game::Trait)sel)) sfx::play("levelup");
 		else sfx::play("cansado");
 	}
 }
@@ -672,7 +661,10 @@ static Task<void> forge_menu() {
 		game.forge[id] = now;
 		Options o = {"Forjar", "Trocar de arma", "Agora não"};
 		int i = co_await hud.menu("Bigorna de Tomé", format("%s +%d   ataque %d > %d\nCusto: %d lasca(s) e %d almas\nVocê tem %d lasca(s) e %d almas", item(id).nome.c_str(), now + 1, before, after, COST[now], souls, game.count("lasca"), game.souls), o, 0.75f);
-		if (i == 2) co_return;
+		if (i == 2) {
+			paused = false;
+			co_return;
+		}
 		if (i == 1) {
 			co_await hud.open_bag();
 			continue;

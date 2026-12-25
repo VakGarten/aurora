@@ -10,10 +10,12 @@
 
 namespace {
 // Dificuldade de todos os chefes, por cima dos números de cada um.
-constexpr float TOUGH = 1.12f, HARM = 1.12f;          // vida e dano
-constexpr float FAST = 1.1f, FURY = 1.2f;          // ritmo dos golpes e das marcas: normal, e na segunda metade da vida
-constexpr float REST = 0.8f, FURY_REST = 0.6f;     // quanto do descanso sobra
-constexpr float CHAIN = 0.1f, FURY_CHAIN = 0.22f;    // chance de emendar o próximo golpe sem descansar
+constexpr float TOUGH = 1.3f, HARM = 1.3f;
+constexpr float FAST = 1.16f, FURY = 1.27f, LAST = 1.36f, CAST = 1.12f;
+constexpr float REST = 0.62f, FURY_REST = 0.45f;
+constexpr float CHAIN = 0.2f, FURY_CHAIN = 0.34f;
+constexpr float DESPAIR = 0.25f, HUNT = 3.0f, PUNISH = 2.5f;
+constexpr int ULTS = 3;
 
 struct Guardian : Boss {
 	struct Step {
@@ -33,12 +35,13 @@ struct Guardian : Boss {
 	Zone* mark = nullptr;                        // a marca que ainda acompanha a mira
 	int ults = 0;                                // especiais já usados nesta luta
 	bool casting = false, chained = false, asked = false;       // no meio do especial; já emendou um golpe
-	float pull = 0;                              // segundos em que ainda puxa o herói
+	float pull = 0;
+	float hunt = 0, punish = 0;
 
 	// ---------- o golpe especial ----------
 	virtual const char* motto() const = 0;       // a frase embaixo da placa. O nome está pintado nela: Placa(...), em ferramentas/Pinta<Chefe>.cs
 	virtual void special() = 0;                  // os passos do ataque, depois da cutscene
-	virtual float ult_at(int i) const { return i == 0 ? 0.7f : 0.3f; }     // com quanto da vida cada um acontece
+	virtual float ult_at(int i) const { return i == 0 ? 0.75f : i == 1 ? 0.45f : 0.15f; }
 	V2 middle() const { return {room.x + room.w / 2, room.y + room.h / 2 + 10}; }
 	void unleash() {
 		ults++;
@@ -50,7 +53,7 @@ struct Guardian : Boss {
 		first = true;
 		poise = 0;
 		casting = true;
-		haste = 1.05f;
+		haste = CAST;
 		call([this] { cena::special(this, motto()); });
 		add({"", 0.12f, "warn", {}});
 		special();
@@ -90,6 +93,20 @@ struct Guardian : Boss {
 	V2 to() const { return hero()->pos - pos; }
 	float far_() const { return to().len(); }
 	bool angry() const { return enraged(); }
+	bool desperate() const { return enraged() && hp <= max_hp * DESPAIR; }
+	void hound(float dt) {
+		hunt -= dt;
+		punish -= dt;
+		if (casting || away || stun > 0 || hero()->dead) return;
+		if (punish <= 0 && hero()->cast > 0.37f && far_() >= 60) {
+			punish = PUNISH;
+			circle(goal_in(hero()->pos), 24, 0.6f, 0.9f);
+		}
+		if (desperate() && hunt <= 0) {
+			hunt = HUNT;
+			circle(goal_in(hero()->pos + hero()->going * 0.35f), 20, 0.8f, 0.8f);
+		}
+	}
 
 	// ---------- passos ----------
 	void add(Step s) { plan.push_back(std::move(s)); }
@@ -117,6 +134,7 @@ struct Guardian : Boss {
 	}
 	/// Aviso com um leque no chão, que acerta quando o aviso acaba.
 	void sweep(const char* clip, float t, float r, float half, float power = 1, float lunge = 60) {
+		t *= rnd(0.85f, 1.25f);
 		add({clip, t, "warn", [=, this](float k, bool once) {
 			if (once || k < 0.5f) {
 				aim = to().norm();
@@ -276,7 +294,7 @@ struct Guardian : Boss {
 	virtual void think() = 0;
 	virtual void second_wind() {}                // na virada para a segunda metade da vida
 	virtual void every(float) {}
-	void stagger(float amount) override { Boss::stagger(amount * (casting ? 0.25f : 0.8f)); }
+	void stagger(float amount) override { Boss::stagger(amount * (casting ? 0.2f : 0.6f)); }
 	void broken() override {
 		plan.clear();
 		mark = nullptr;
@@ -299,7 +317,7 @@ struct Guardian : Boss {
 		chill = std::max(0.0f, chill - dt);
 		dt_now = dt;
 		push = {};
-		if (!casting) haste = angry() ? FURY : FAST;
+		if (!casting) haste = desperate() ? LAST : angry() ? FURY : FAST;
 		if (pull > 0) {                          // quem está longe é puxado mais forte
 			pull -= dt;
 			V2 d = pos - hero()->pos;
@@ -325,7 +343,7 @@ struct Guardian : Boss {
 				unleash();
 				ults--;
 			}
-			if (ults < 2 && !casting && !away && !hero()->dead && hp <= max_hp * ult_at(ults)) unleash();
+			if (ults < ULTS && !casting && !away && !hero()->dead && hp <= max_hp * ult_at(ults)) unleash();
 			// não dá folga: emenda golpes, e aproveita quando você bebe
 			if (!plan.empty() && plan.front().state == std::string("rest") && plan.front().clip == std::string("idle") && !casting && plan.size() == 1) {
 				if (first) {
@@ -359,6 +377,7 @@ struct Guardian : Boss {
 			}
 		}
 		every(dt);
+		hound(dt);
 		if (!away) {
 			world->slide(pos, push * (dt * haste) * (chill > 0 ? 0.8f : 1.0f), {0, -6}, std::min(radius, 11.0f));
 			keep_inside(radius * 0.8f);
@@ -793,7 +812,7 @@ struct Twin : Guardian {
 		lights.push_back({{0, -20}, s ? Col{1.1f, 0.85f, 0.4f} : Col{0.55f, 0.62f, 1.15f}, 0.8f, 90, false, true});
 	}
 	bool enraged() const override { return alone; }
-	float ult_at(int i) const override { return !alone ? -1.0f : i == 0 ? 2.0f : 0.3f; }
+	float ult_at(int i) const override { return !alone ? -1.0f : i == 0 ? 2.0f : i == 1 ? 0.5f : 0.2f; }
 	const char* motto() const override { return sun ? "O dia guarda a noite que perdeu." : "A noite guarda o dia que perdeu."; }        // ÚLTIMO ECLIPSE
 	void special() override {
 		vanish_to([this] { return middle(); }, 0.4f);
@@ -1109,7 +1128,7 @@ struct Noite : Guardian {
 		lights.push_back({{0, -44}, {0.65f, 0.5f, 1.3f}, 1.3f, 150, false, true});
 	}
 	bool enraged() const override { return hp <= max_hp * 0.62f; }
-	float ult_at(int i) const override { return i == 0 ? 0.8f : 0.42f; }
+	float ult_at(int i) const override { return i == 0 ? 0.8f : i == 1 ? 0.5f : 0.18f; }
 	const char* motto() const override { return "Fique. Só mais um pouco."; }        // O FIM DE TODAS AS LUZES
 	void special() override {
 		vanish_to([this] { return middle(); }, 0.5f);

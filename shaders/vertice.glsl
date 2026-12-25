@@ -24,6 +24,9 @@ void vs_full() {
 void vs_caco() {
 	vec2 p = a_pos.xy / SCREEN * 2.0 - 1.0;
 	gl_Position = vec4(p * a_pos.w, a_pos.z * a_pos.w, a_pos.w);
+#ifdef VULKAN
+	gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;
+#endif
 	uv = a_uv;
 	color = a_color;
 	fx = a_fx;

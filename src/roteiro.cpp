@@ -7,7 +7,7 @@
 #include "jogo.h"
 #include "som.h"
 #include <filesystem>
-#include <windows.h>
+#include <chrono>
 #include <fstream>
 #include <sstream>
 
@@ -17,7 +17,8 @@ static size_t at = 0;
 static bool on = false;
 static float wait = 0, limit = 0;
 static int fails = 0, hold = -1, frame = 0;
-static ULONGLONG began = 0;
+static double began = 0;
+static double millis() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 static bool fight = false, talk = false;
 static std::string duel;                          // feito que a luta em teste deve registrar
 static float duel_time = 0;
@@ -94,8 +95,8 @@ bool load(const std::wstring& file, const std::wstring& out) {
 		if (!l.empty() && l.back() == '\r') l.pop_back();
 		if (!l.empty() && l[0] != '#') lines.push_back(l);
 	}
-	folder = out + L"\\";
-	report.open(folder + L"resultado.txt");
+	folder = out + BARRA;
+	report.open(std::filesystem::path(folder + L"resultado.txt"));
 	on = !lines.empty();
 	return on;
 }
@@ -159,7 +160,7 @@ static void brain() {
 void step() {
 	if (!on) return;
 	frame++;
-	if (!began) began = GetTickCount64();
+	if (began == 0) began = millis();
 	const float dt = 1 / 60.0f;
 	if (talk) {                                   // passa todas as falas
 		if (hud.mode == Hud::NONE || hud.mode == Hud::MENU || hud.mode == Hud::BAG || (hud.mode == Hud::PAGE && !hud.options.empty())) talk = false;
@@ -183,7 +184,7 @@ void step() {
 	if (at >= lines.size()) {
 		on = false;
 		story::quit = true;
-		report << "tempo  " << float(GetTickCount64() - began) / frame << " ms por quadro, " << frame << " quadros\n";
+		report << "tempo  " << float(millis() - began) / frame << " ms por quadro, " << frame << " quadros\n";
 		std::string why;
 		if (int n = video::errors(why)) { fails++; report << "FALHA  placa de video: " << n << " erros, " << why << "\n"; }
 		report << "placa  " << video::card() << "\n";

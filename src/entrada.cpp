@@ -1,6 +1,7 @@
 #include "entrada.h"
-#include <windows.h>
-#include <xinput.h>
+#include "sistema.h"
+#include "teclas.h"
+#include <chrono>
 
 namespace input {
 struct Bind { int vk; Act act; };
@@ -10,13 +11,6 @@ static const Bind KEYS[] = {
 	{'J', ATTACK}, {VK_SPACE, ATTACK}, {'K', MAGIC}, {'L', DASH}, {VK_SHIFT, DASH}, {'E', INTERACT}, {VK_RETURN, INTERACT},
 	{'Q', POTION}, {'I', BAG_KEY}, {VK_TAB, BAG_KEY}, {VK_ESCAPE, PAUSE}, {'P', PAUSE},
 };
-struct Pad { int button; Act act; };
-static const Pad PADS[] = {
-	{XINPUT_GAMEPAD_DPAD_UP, UP}, {XINPUT_GAMEPAD_DPAD_DOWN, DOWN}, {XINPUT_GAMEPAD_DPAD_LEFT, LEFT}, {XINPUT_GAMEPAD_DPAD_RIGHT, RIGHT},
-	{XINPUT_GAMEPAD_A, ATTACK}, {XINPUT_GAMEPAD_X, MAGIC}, {XINPUT_GAMEPAD_B, DASH}, {XINPUT_GAMEPAD_Y, INTERACT},
-	{XINPUT_GAMEPAD_LEFT_SHOULDER, POTION}, {XINPUT_GAMEPAD_BACK, BAG_KEY}, {XINPUT_GAMEPAD_START, PAUSE},
-};
-
 static bool keys[256], keys_hit[256];
 static bool pad[ACT_COUNT], pad_hit[ACT_COUNT], forced[ACT_COUNT], forced_hit[ACT_COUNT];
 static bool buttons[2], buttons_hit[2];
@@ -24,7 +18,7 @@ static V2 cursor, stick;
 static int steps = 0;
 static std::wstring text;
 static bool blocked = false, held = false, focused = false;
-static DWORD next_probe = 0;
+static double next_probe = 0;
 
 void key(int vk, bool on) {
 	if (vk < 0 || vk > 255) return;
@@ -48,17 +42,15 @@ void focus(bool on) {
 }
 
 void begin_frame() {
-	DWORD now = GetTickCount();
+	const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 	if (!focused || now < next_probe) return;
-	XINPUT_STATE s{};
-	bool on = XInputGetState(0, &s) == ERROR_SUCCESS;
-	if (!on) next_probe = now + 2000;        // procurar controle ausente é lento
-	V2 v{s.Gamepad.sThumbLX / 32767.0f, -s.Gamepad.sThumbLY / 32767.0f};
+	const sistema::Stick s = sistema::gamepad();
+	if (!s.here) next_probe = now + 2;        // procurar controle ausente é lento
+	const V2 v = s.lean;
 	stick = v.len() > 0.35f ? v : V2{};
 	bool was[ACT_COUNT];
 	std::copy(pad, pad + ACT_COUNT, was);
-	for (auto& p : pad) p = false;
-	for (auto& p : PADS) if (s.Gamepad.wButtons & p.button) pad[p.act] = true;
+	std::copy(s.held, s.held + ACT_COUNT, pad);
 	if (stick.y < -0.5f) pad[UP] = true;
 	if (stick.y > 0.5f) pad[DOWN] = true;
 	if (stick.x < -0.5f) pad[LEFT] = true;

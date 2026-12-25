@@ -105,12 +105,12 @@ $ #.# #.# ... ... ... ... ...
   static Img Pane(){ var i=new Img(12,12); Rect(i,1,0,10,12,"4a2f22"); Rect(i,0,1,12,10,"4a2f22"); Rect(i,1,1,10,10,F0); Rect(i,2,2,8,8,F1); i[1,1]=i[10,1]=i[1,10]=i[10,10]=Px.H("4a2f22"); return i; }
   static Img Slot(string edge,string fill){ var i=new Img(12,12); Rect(i,1,0,10,12,K); Rect(i,0,1,12,10,K); Rect(i,2,1,8,10,edge); Rect(i,1,2,10,8,edge); Rect(i,2,2,8,8,"0f0909"); Rect(i,3,3,7,7,fill); Rect(i,2,9,8,1,fill); Rect(i,9,2,1,8,fill); Rect(i,2,2,8,1,"0f0909"); return i; }
   static Img Tab(bool on){ var i=new Img(20,17); Rect(i,1,0,18,17,K); Rect(i,0,1,20,16,K); Rect(i,1,1,18,16,on?B3:"5f4430"); Rect(i,2,2,16,15,on?"33221a":"1a1110"); if(on)Rect(i,2,2,16,1,"6b4330"); return i; }
-  public static void Make(string art,string pv){ Font(art); Panel(24,true,F1).Save(art+"ui_panel.png"); 
-    var sel=new Img(16,16); for(int k=0;k<16;k++)foreach(int e in new[]{0,1}){ bool c=k<5||k>10; if(c){ sel[k,e]=sel[k,15-e]=sel[e,k]=sel[15-e,k]=Px.H(e==0?"fff0b8":B3); } } sel.Save(art+"ui_select.png");
-    var pl=new Img(24,15); Rect(pl,2,0,20,15,K); Rect(pl,1,1,22,13,K); Rect(pl,0,3,24,9,K); Rect(pl,2,1,20,13,B1); Rect(pl,1,3,22,9,B1); Rect(pl,2,1,20,1,B3); Rect(pl,3,2,18,11,"4a1620"); Rect(pl,2,4,20,7,"4a1620"); Rect(pl,3,2,18,1,"6b2230"); pl[1,7]=Px.H(B4); pl[22,7]=Px.H(B4); pl.Save(art+"ui_plate.png");
-    var tag=new Img(24,15); Rect(tag,1,0,22,15,K); Rect(tag,0,1,24,13,K); Rect(tag,1,1,22,13,"3b2c2a"); Rect(tag,1,1,22,1,"6d5440"); Rect(tag,1,13,22,1,"241a1c"); tag.Save(art+"ui_tag.png");
-    var key=new Img(9,10); Rect(key,1,0,7,10,K); Rect(key,0,1,9,8,K); Rect(key,1,1,7,7,"dccfb2"); Rect(key,1,8,7,1,"7d6c58"); key.Save(art+"ui_key.png");
-    Window().Save(art+"ui_window.png"); Pane().Save(art+"ui_pane.png"); Slot("5f4430","241915").Save(art+"ui_slot.png"); Slot("c08a3a","33221a").Save(art+"ui_slot_on.png"); Tab(false).Save(art+"ui_tab.png"); Tab(true).Save(art+"ui_tab_on.png");
+  public static void Make(string art,string pv){ Font(art); 
+    var sel=new Img(16,16); for(int k=0;k<16;k++)foreach(int e in new[]{0,1}){ bool c=k<5||k>10; if(c){ sel[k,e]=sel[k,15-e]=sel[e,k]=sel[15-e,k]=Px.H(e==0?"fff0b8":B3); } }
+    var pl=new Img(24,15); Rect(pl,2,0,20,15,K); Rect(pl,1,1,22,13,K); Rect(pl,0,3,24,9,K); Rect(pl,2,1,20,13,B1); Rect(pl,1,3,22,9,B1); Rect(pl,2,1,20,1,B3); Rect(pl,3,2,18,11,"4a1620"); Rect(pl,2,4,20,7,"4a1620"); Rect(pl,3,2,18,1,"6b2230"); pl[1,7]=Px.H(B4); pl[22,7]=Px.H(B4);
+    var tag=new Img(24,15); Rect(tag,1,0,22,15,K); Rect(tag,0,1,24,13,K); Rect(tag,1,1,22,13,"3b2c2a"); Rect(tag,1,1,22,1,"6d5440"); Rect(tag,1,13,22,1,"241a1c");
+    var key=new Img(9,10); Rect(key,1,0,7,10,K); Rect(key,0,1,9,8,K); Rect(key,1,1,7,7,"dccfb2"); Rect(key,1,8,7,1,"7d6c58");
+    Painel.Make(art,pv); Tab(false).Save(art+"ui_tab.png"); Tab(true).Save(art+"ui_tab_on.png");
     var pal=new Dictionary<char,string>{{'K',K},{'a',B1},{'b',B2},{'c',B3},{'d',B4},{'r',"651524"},{'R',"a52a34"},{'P',"e0685a"},{'w',"f3e6d8"},{'g',"6b5a55"},{'G',"a89684"},{'s',"d9c9b0"}};
     St("..KKKK../.KdddcK./KddccccK/KdcaabcK/KdcabccK/KcccccbK/.KcccbK./..KKKK..",pal).Save(art+"ui_coin.png");
     St("..KKK../..KsK../..KgK../.KKGKK./KwRRRrK/KPRRRrK/KRRRrrK/.KKKKK.",pal).Save(art+"ui_potion.png");

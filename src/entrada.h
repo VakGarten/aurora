@@ -1,5 +1,5 @@
 #pragma once
-// Teclado, mouse e controle (XInput), traduzidos para ações do jogo.
+// Teclado, mouse e controle, traduzidos para ações do jogo.
 #include "comum.h"
 
 enum Act { UP, DOWN, LEFT, RIGHT, ATTACK, MAGIC, DASH, INTERACT, POTION, BAG_KEY, PAUSE, ACT_COUNT };

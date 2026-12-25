@@ -177,7 +177,7 @@ void Bag::slot(V2 p, const std::string& id, bool focus, bool lit, Col tint) {
 
 void Bag::draw() {
 	video::ui.rect({0, 0, 320, 180}, {0.04f, 0.02f, 0.03f, 0.78f});
-	ui::window({2, 1, 316, 178});
+	ui::window({2, 2, 316, 176});
 	for (Rect r : {Rect{9, 21, 104, 113}, Rect{116, 21, 133, 113}, Rect{252, 21, 59, 113}, Rect{9, 136, 302, 37}}) ui::box("ui_pane", 3, r);
 	ui::box("ui_plate", 6, {16, 5, 90, 15});
 	ui::text(16, 6, shop ? "Loja de Zilda" : "Inventário", GOLD, 90, CENTRO);
@@ -230,8 +230,13 @@ void Bag::draw_stats() {
 		then = stats();
 		game.equip = keep;
 	}
+	int cost = game.level_cost();
+	bool can = game.souls >= cost;
+	video::ui.image(tex("icons"), {37 * 40.0f, 0, 40, 40}, {254, 33, 10, 10});
+	ui::text(252, 32, std::to_string(cost), can ? hex("a8e6ea") : hex("ff7a68"), 56, DIR);
+	ui::liquid(5, {255, 44, 53, 2}, (float)game.souls / cost);
 	for (size_t i = 0; i < now.size(); i++) {
-		float y = 38 + i * 15.0f;
+		float y = 48 + i * 14.0f;
 		video::ui.whole(tex(std::string("st_") + now[i].art), {256, y + 1});
 		int diff = then[i].value - now[i].value;
 		bool huge = std::abs(diff) > 99;         // não cabe ao lado: mostra o valor novo no lugar

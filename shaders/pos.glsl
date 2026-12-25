@@ -2,7 +2,22 @@
 layout(binding = 0) uniform sampler2D scene;
 layout(binding = 1) uniform sampler2D bloom;
 layout(binding = 4) uniform sampler2D noise_tex;
+layout(binding = 5) uniform sampler2D light_ground;
 layout(binding = 6) uniform sampler2D light_people;
+layout(binding = 9) uniform sampler2D light_dir;
+
+vec3 shafts(vec2 at, vec2 grid) {
+	vec2 k = 2.0 / light_size, l = (at * SCREEN + cam - light_from) * k;
+	vec2 to = textureLod(light_dir, l, 0.0).xy;
+	float power = length(to);
+	vec2 dir = to / max(power, 0.001);
+	vec3 sum = vec3(0);
+	float jitter = bayer(grid);
+	for (int i = 0; i < 8; i++) sum += max(textureLod(light_ground, l + dir * k * (float(i) + jitter) * 5.0, 0.0).rgb - ambient.rgb, 0.0) * (1.0 - float(i) / 9.0);
+	float a = atan(dir.y, dir.x);
+	float beam = 0.45 + 0.55 * noise(vec2(a * 9.0 + time * 0.10, time * 0.16)) + 0.35 * noise(vec2(a * 23.0 - time * 0.16, 4.0));
+	return sum / 4.6 * beam;
+}
 
 // ---------- brilho em cinco tamanhos: desce pela metade a cada passo e volta somando ----------
 void ps_claro() {
@@ -29,6 +44,13 @@ void ps_sobe() {
 
 void ps_final() {
 	vec2 at = uv;
+	if (sw_heat > 0.5 && extra.w > 0.0) {
+		vec2 g = floor((uv * SCREEN + cam) * 2.0);
+		float t = floor(time * 14.0) / 14.0;
+		float rise = noise(vec2(g.x / 26.0, g.y / 15.0 + t * 2.4)) - 0.5;
+		float hot = smoothstep(0.02, 0.45, luma(max(textureLod(light_people, (uv * SCREEN + cam - light_from) * 2.0 / light_size, 0.0).rgb - ambient.rgb, 0.0)));
+		at.x += round(rise * 3.6 * hot) * 0.5 / SCREEN.x * extra.w;
+	}
 	if (wave.w > 0.0) {                                  // onda de choque
 		vec2 v = at * SCREEN + cam - wave.xy;
 		float d = length(v);
@@ -47,12 +69,27 @@ void ps_final() {
 		c = mix(c, c * tone_high.rgb, tone_high.a * smoothstep(0.25, 0.85, l));
 	}
 
+	if (sw_cloud > 0.5 && extra.x > 0.0) {
+		vec2 g = floor((uv * SCREEN + cam) * 2.0) * 0.5;
+		float v = textureLod(noise_tex, g / 760.0 + vec2(time * 0.0065, time * 0.0032), 0.0).g;
+		c *= 1.0 - 0.20 * floor(smoothstep(0.46, 0.66, v) * 4.0 + bayer(g * 2.0)) / 4.0;
+	}
+	if (sw_shaft > 0.5) {
+		vec2 g = floor((uv * SCREEN + cam) * 2.0);
+		vec3 s = shafts((g * 0.5 + 0.25 - cam) / SCREEN, g);
+		float dust = 0.55 + 0.9 * textureLod(noise_tex, g / 520.0 + vec2(-time * 0.012, time * 0.007), 0.0).g;
+		s = floor(s * dust * 18.0 + bayer(g)) / 18.0;
+		c += s * (0.050 + 0.22 * min(fog.a, 0.4)) * (1.0 - 0.7 * luma(c));
+	}
 	vec2 p = floor(uv * SCREEN + cam);
 	if (sw_fog > 0.5) {
 		float a = textureLod(noise_tex, p / 420.0 + vec2(time * 0.008, time * 0.002), 0.0).g;
 		float b = textureLod(noise_tex, p / 230.0 + vec2(-time * 0.011, time * 0.004), 0.0).g;
 		float dens = a * 0.6 + b * 0.4;
 		c = mix(c, fog.rgb, smoothstep(0.38, 0.85, dens + 0.08) * fog.a);
+		vec2 near = floor(uv * SCREEN + cam * 1.35);
+		float veil = textureLod(noise_tex, near / vec2(610.0, 330.0) + vec2(time * 0.017, 0.3), 0.0).g;
+		c = mix(c, fog.rgb * 1.15, floor(smoothstep(0.50, 0.80, veil) * 5.0 + bayer(near * 2.0)) / 5.0 * fog.a * 0.55);
 		// a névoa perto das tochas e lampiões acende
 		vec2 l = (uv * SCREEN + cam - light_from) * 2.0 / light_size;
 		c += max(textureLod(light_people, l, 0.0).rgb - ambient.rgb, 0.0) * (0.03 + 0.10 * smoothstep(0.35, 0.8, dens)) * min(fog.a * 5.0, 1.0);

@@ -1,6 +1,6 @@
 #include "jogo.h"
 #include "som.h"
-#include <windows.h>
+#include "sistema.h"
 #include <filesystem>
 #include <fstream>
 
@@ -299,9 +299,8 @@ struct Reader {
 
 /// Jogo salvo pela versão em Godot, usado só para leitura na primeira vez.
 std::wstring godot_save() {
-	wchar_t p[MAX_PATH];
-	DWORD n = GetEnvironmentVariableW(L"APPDATA", p, MAX_PATH);
-	return n && n < MAX_PATH ? std::wstring(p) + L"\\Godot\\app_userdata\\A Lenda de Aurora\\aurora_save.json" : L"";
+	const std::wstring p = sistema::godot_folder();
+	return p.empty() ? p : p + L"aurora_save.json";
 }
 }  // namespace
 

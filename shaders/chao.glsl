@@ -94,6 +94,35 @@ vec3 ground(vec2 px, float path, float boss) {
 	return c;
 }
 
+float pool(vec2 px) {
+	float v = grain(px / 410.0 + 0.37).g * 0.68 + grain(px / 150.0 + 0.11).g * 0.32;
+	return 1.0 - v;
+}
+
+vec3 wet_floor(vec2 px, vec3 dry, vec2 lit_at, float path, float boss, out vec3 gleam) {
+	gleam = vec3(0);
+	float level = 1.0 - extra.y * 0.92, p = pool(px);
+	float in_pool = extra.y > 0.0 && path <= 0.5 ? step(level * 0.62 + 0.10, p) : 0.0, rim = extra.y > 0.0 ? step(level * 0.62 + 0.075, p) - in_pool : 0.0;
+	float dark = luma(dry);
+	float smooth_ = extra.z * smoothstep(0.02, 0.10, dark);
+	vec3 col = dry;
+	if (rim > 0.5) col *= 0.70;
+	float mirror_k = max(in_pool * 0.62, smooth_);
+	if (mirror_k <= 0.001) return col;
+	float t = floor(time * 7.0) / 7.0;
+	float wob = in_pool > 0.5 ? round((grain((px + vec2(t * 5.0, 0)) / 70.0).r - 0.5) * 3.0) : round((dark - 0.3) * 2.0);
+	vec4 r = textureLod(mirror_tex, ((px + vec2(wob, 0)) * 0.5 - cam) / SCREEN, 0.0);
+	if (in_pool > 0.5) col = mix(col, vec3(dark) * vec3(0.72, 0.86, 1.10), 0.45) * 0.62 + liq_mid.rgb * 0.05;
+	col = mix(col, r.rgb / max(r.a, 0.001) * 0.78, r.a * mirror_k);
+	vec3 lamp = max(textureLod(light_people, lit_at, 0.0).rgb - ambient.rgb, 0.0);
+	vec2 dir = textureLod(light_dir, lit_at, 0.0).xy;
+	float a = grain((px + vec2(t * 3.0, t * 1.2)) / vec2(150.0, 96.0)).r, b = grain((px * 0.8 + vec2(-t * 2.4, t * 1.6) + 51.0) / vec2(150.0, 96.0)).r;
+	float k = in_pool > 0.5 ? step(0.67, a * b) * 0.8 : 0.0;
+	k += rim > 0.5 ? 0.0 : floor(smoothstep(0.30, 1.0, length(dir)) * 4.0 + bayer(px)) / 4.0 * 0.16;
+	gleam = lamp * k * mirror_k;
+	return col;
+}
+
 void ps_chao() {
 	vec2 where = gl_FragCoord.xy / zoom + cam;
 	vec2 px = floor(where * 2.0) + 0.5;
@@ -144,6 +173,7 @@ void ps_chao() {
 	} else if (w > 0.40) {
 		col = mix(col, vec3(0.16, 0.125, 0.10), 0.72);
 	}
+	if (w <= 0.5 && sw_wet > 0.5 && extra.y + extra.z > 0.0) col = wet_floor(px, col, lit_at, path, m.b, glint);
 	// sombra de paredes e árvores em degraus, como no resto do desenho
 	col *= 1.0 - 0.17 * floor(smoothstep(0.05, 0.75, m.a) * 3.99);
 	col = col * lit * shade + glint;

@@ -32,7 +32,7 @@ void World::dress_deep(V2i c) {
 		emitters.push_back(e);
 		lamp(p + V2(0, 7), c1, 1.15f, 1.55f, true, true);
 	} else if (g == 'T') {
-		V2 p = base + V2(h % 5 - 2.0f, 0);
+		V2 p = base + V2(h % 5 - 2.0f, h / 5 % 6 - 3.0f);
 		Thing& s = prop("grandes", {info->arvore * 96.0f, 0, 96, 128}, {48, 116}, p);
 		s.art.flip = h % 2 == 0;
 		s.art.sway = info->arvore == 3 ? 0.0f : 1.4f;

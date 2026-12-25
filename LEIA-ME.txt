@@ -1,8 +1,17 @@
 A LENDA DE AURORA, EM C++
-OpenGL 4.3, XAudio2 e XInput. Não usa nenhuma biblioteca de fora do Windows.
+Roda no Windows e no Linux, com o mesmo código. Vulkan 1.3 com OpenGL 4.3 de reserva. Não precisa instalar nada: em externo/ ficam só os cabeçalhos do Vulkan.
+O jogo tenta o Vulkan; se a placa não tiver, abre no OpenGL sozinho. Para escolher: motor vulkan ou motor opengl no console.
 
 ABRIR:  Aurora.sln no Visual Studio e F5.   JOGAR SEM O VISUAL STUDIO:  Jogar.bat
 F11 ou Alt+Enter: tela cheia.   O jogo salvo fica na pasta save.
+
+NO LINUX (64 bits, Intel ou AMD)
+  Jogar      extraia o .tar.gz e abra "A Lenda de Aurora", na pasta Aurora. No terminal:
+             tar xf Aurora-linux.tar.gz  depois  cd Aurora  e  "./A Lenda de Aurora"
+  Compilar   nesta pasta:  make -j   e depois   ./bin/Linux/Aurora   (precisa de g++ 11 ou clang++ 14, ou mais novos, e do make)
+  Precisa de X11 (no Wayland, o XWayland), do driver da placa de vídeo e, para o som, de PulseAudio, PipeWire ou ALSA.
+  O jogo salvo fica na pasta save, ao lado do programa. Se ali não der para gravar, vai para ~/.local/share/A Lenda de Aurora.
+  O arquivo aurora_save.json é o mesmo nos dois sistemas: copie a pasta save para continuar o jogo no outro.
 
 O JOGO EM DOIS ATOS
   Primeiro ato: vila, floresta e caverna do Rei Sombrio. Segundo ato: o reino debaixo do trono, com 8 áreas e 8 lutas de chefe.
@@ -50,7 +59,8 @@ Atalhos sem abrir o console:  F2 +5 poções   F3 cura tudo   F4 modo deus
   feito                    lista os acontecimentos da história; feito lodo marca ou desmarca um
   baus                     enche os baús         missao 2          pula na história (0 a 3)
   shader reflexo           liga e desliga efeitos (shader sozinho mostra a lista)
-  shader recarregar        aplica mudanças nos .glsl com o jogo aberto
+  shader recarregar        aplica mudanças nos .glsl com o jogo aberto (no Vulkan, rode antes ferramentas\shaders.ps1)
+  motor                    mostra o motor de desenho; motor vulkan ou motor opengl troca, valendo ao abrir de novo
   volume 50   salvar   limpar
   reiniciar sim            recomeça o jogo todo do zero, com os poderes desligados
   reiniciar voltar         desfaz: traz de volta o jogo de antes (as cópias ficam na pasta save)
@@ -82,17 +92,27 @@ ONDE MEXER
   src/console.cpp    comandos de admin (a tabela COMMANDS fica no fim)
   src/hud.cpp, src/mochila.cpp   telas e inventário
   src/mundo.cpp      mapa, colisão, luzes e partículas
-  src/video.cpp      placa de vídeo e texto          src/som.cpp, src/entrada.cpp   som e teclas
+  src/motor_vk.cpp, src/motor_gl.cpp   os dois motores, Vulkan e OpenGL, atrás de src/motor.h
+  src/video.cpp      a ordem do quadro e o texto          src/som.cpp, src/entrada.cpp   som e teclas
+  src/sistema.h      o que muda de um sistema para o outro: janela, controle, pastas. Feito em sistema_win.cpp e sistema_linux.cpp
+  src/alto.h         a saída de som: alto_win.cpp (XAudio2) e alto_linux.cpp (PulseAudio ou ALSA)      src/imagem.cpp   lê e grava PNG
   src/cena.cpp       a cutscene da Quebra-Mundos, com os tempos no topo     src/especial.cpp   as cutscenes dos chefes
                      Tempos em FULL e BRIEF. As imagens são art/cena_*.png, pintadas em 640x360. O pincel (pano, metal, osso, pedra, fogo)
                      é ferramentas/Tela.cs, e cada chefe tem o seu arquivo lá: PintaRei, PintaLodo, PintaOssario, PintaNeva, PintaFole,
                      PintaSol (os gêmeos), PintaPeregrino, PintaBaltazar e PintaNoite. Para refazer só uma, use o comando do fim
                      deste arquivo com -what cena_neva (ou cena2d, todas). O nome do golpe é parte do desenho: mude em Placa("..."),
                      no arquivo do chefe. A frase embaixo dele fica em motto(), em src/chefes.cpp
-  DIFICULDADE        chefes: TOUGH, HARM, FAST, REST e CHAIN no topo de src/chefes.cpp. Inimigos: os mesmos nomes em src/seres.cpp
-  shaders/ (GLSL)    luz: luz e sombras   chao: chão, água, reflexo e rachadura   sprite: personagens e vento
-                     pos: névoa, brilho, raios de sol, cores   espaco: galáxia, planeta, estrelas   cena: cacos e acabamento
+  DIFICULDADE        chefes: no topo de src/chefes.cpp. TOUGH vida, HARM dano, FAST/FURY/LAST ritmo (normal, meia vida, fim da luta),
+                     REST descanso, CHAIN golpes emendados, ULTS especiais por luta, DESPAIR vida em que se desespera, HUNT e PUNISH segundos
+                     entre as marcas que perseguem você e entre os castigos por beber longe. Inimigos: os mesmos nomes em src/seres.cpp
+  ferramentas/Painel.cs  desenha vida, magia, fôlego, molduras e janelas      ferramentas/Cenario.cs  objetos, árvores, casas,
+                     tijolos, enfeites de parede (Adorno), marcas de chão (Marca) e portões, arcos e escadas de 1 a 4 blocos (Portal). Onde cada um aparece: wall_ornament e floor_mark em src/mundo.cpp
+  shaders/ (GLSL)    Os .spv são os mesmos shaders já compilados para o Vulkan. Mudou um .glsl? Rode ferramentas\shaders.ps1
+                     (usa o glslc do Android NDK ou do Vulkan SDK)
+                     luz: luz e sombras   chao: chão, água, poças, reflexo e rachadura   sprite: personagens e vento
+                     pos: névoa, feixes, nuvens, calor, brilho, raios de sol, cores   espaco: galáxia, planeta, estrelas   cena: cacos e acabamento
   ferramentas/Pacote.cs  junta tudo num .exe só. Compile em Release e depois, nesta pasta, no PowerShell:
                      powershell -ExecutionPolicy Bypass -File ferramentas\build.ps1 -proj $PWD -prev $PWD\bin\Pacote -what pacote
+                     Com -what pacote_linux ele junta o programa de Linux, que precisa estar em bin/Linux/Aurora
   ferramentas/       programa em C# que desenhou a arte e o som. O herói com cada arma está em Armas.cs. Exemplo, nesta pasta, no PowerShell:
                      powershell -ExecutionPolicy Bypass -File ferramentas\build.ps1 -proj $PWD -prev $env:TEMP -what cosmos,cosmosom

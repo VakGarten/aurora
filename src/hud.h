@@ -4,8 +4,9 @@
 #include "video.h"
 
 namespace ui {
-/// Moldura de 9 partes a partir de um PNG pequeno em art/.
-void box(const std::string& art, float margin, Rect r, Col c = WHITE, bool tile = false);
+void box(const std::string& art, float margin, Rect r, Col c = WHITE);
+void half(const std::string& art, V2 at, Col c = WHITE, bool flip = false);
+void liquid(int kind, Rect r, float value, float ghost = 0);
 void text(float x, float y, const std::string& s, Col c, float w = 0, Align a = ESQ);
 void window(Rect r);
 }  // namespace ui
@@ -64,6 +65,7 @@ struct Hud {
 	Task<int> ask(std::string who, std::string text, Options opts);
 	/// Menu de tela cheia. Sem título, mostra o logotipo. Deixa o jogo pausado.
 	Task<int> menu(std::string title, std::string sub, Options opts, float dim = 0.7f, int start = 0);
+	Task<int> traits(int start);
 	/// Páginas de texto sobre o céu escuro, para os finais.
 	Task<void> tale(std::vector<std::string> pages);
 	/// "Você morreu", com as almas que ficaram para trás.
@@ -89,7 +91,7 @@ private:
 	std::string banner_text, shout_who, shout_text;
 	Col banner_color;
 	float banner_age = 9, shout_age = 9, dead_age = -1, soul_count = 0, tired = 0;
-	bool feel = false, page_up = false;
+	bool feel = false, page_up = false, sheet = false;
 	V2 last_mouse;
 	Signal chosen, keys_closed;
 	Task<int> page(std::string who, std::string text, Options opts, bool feel, int icon);
@@ -102,6 +104,8 @@ private:
 	void draw_bars();
 	void draw_page();
 	void draw_menu();
+	void draw_traits();
+	float row_h() const { return sheet ? 23.0f : 12.0f; }
 	void draw_keys();
 	void draw_tale();
 	void draw_banner();

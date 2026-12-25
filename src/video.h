@@ -1,9 +1,7 @@
 #pragma once
-// Tudo o que vai para a placa de vídeo (OpenGL 4.3). O jogo só enche as listas
+// Tudo o que vai para a placa de vídeo (Vulkan ou OpenGL). O jogo só enche as listas
 // abaixo a cada quadro; video::render() faz os passes na ordem certa.
 #include "comum.h"
-
-struct HWND__;
 
 struct Tex { unsigned id = 0; int w = 1, h = 1; };
 
@@ -36,7 +34,7 @@ constexpr float W = 320, H = 180;                    // tamanho da tela em unida
 constexpr int RAYS = 512;
 
 /// Efeitos que podem ser ligados e desligados no console (comando "shader").
-struct Switches { bool luz = true, sombra = true, agua = true, reflexo = true, vento = true, nevoa = true, brilho = true, cor = true, tubo = false, relevo = true, raios = true; };
+struct Switches { bool luz = true, sombra = true, agua = true, reflexo = true, vento = true, nevoa = true, brilho = true, cor = true, tubo = false, relevo = true, raios = true, molhado = true, feixes = true, calor = true, nuvens = true; };
 extern Switches on;
 
 struct Scene {
@@ -46,7 +44,7 @@ struct Scene {
 	Col liquid[4]{{0.075f, 0.15f, 0.27f, 1}, {0.16f, 0.36f, 0.47f, 1}, {0.38f, 0.62f, 0.68f, 1}, {0.74f, 0.87f, 0.86f, 1}};   // fundo, meio, claro e espuma
 	float liquid_kind = 0;                           // 0 água, 1 veneno, 2 lava, 3 abismo de estrelas
 	Col ambient, fog{0, 0, 0, 0}, tone_low{0, 0, 0, 0}, tone_high{1, 1, 1, 0};
-	float hurt = 0, danger = 0, rays = 0;
+	float hurt = 0, danger = 0, rays = 0, wet = 0, polish = 0, heat = 0;
 	V2 wave_at, rift_at;
 	float wave_r = 0, wave_k = 0, rift_r = 1, rift_k = 0;
 	std::vector<LightSpot> lights;
@@ -74,7 +72,8 @@ struct Cine {
 };
 extern Cine cine;
 
-bool init(HWND__* win, bool test, std::string& error);
+bool init(bool test, const std::string& want, std::string& error);
+std::string engine(std::string* note = nullptr);
 void resize(int w, int h);
 bool reload_shaders(std::string& error);             // recompila os .glsl sem fechar o jogo
 int zoom();                                          // pixels por unidade
@@ -82,7 +81,7 @@ V2 to_game(int x, int y);                            // ponto da janela em unida
 void render(float dt, bool vsync);
 bool photo(const std::wstring& path);                // salva a tela em PNG
 int errors(std::string& last);                       // erros avisados pelo driver
-std::string card();                                  // nome da placa e versão do OpenGL
+std::string card();                                  // nome da placa e versão do Vulkan ou do OpenGL
 void close();
 
 Tex* tex(const std::string& name);                   // art/<name>.png, guardada depois da primeira vez

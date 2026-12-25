@@ -1,7 +1,3 @@
-# Commit diario do jogo no GitHub.
-#   -Ligar <endereco> [-Hora 21:00]   primeiro envio e agendamento
-#   (sem nada)                        faz o commit de hoje, se algo mudou
-#   -Desligar                         para de rodar todo dia
 param([string]$Ligar, [string]$Hora = '21:00', [switch]$Desligar, [switch]$SemAgendar)
 $pasta = Split-Path $PSScriptRoot -Parent
 $tarefa = 'Aurora - commit diario'
@@ -26,7 +22,6 @@ if ($Ligar) {
 		if ($remoto) { Stop-Aqui 'o repositorio ja tem conteudo. Use um vazio, para nada ser misturado' }
 		git -C $pasta init -q -b main
 		git -C $pasta remote add origin $Ligar
-		# Endereco anonimo do GitHub: o seu e-mail de verdade nao aparece nos commits.
 		if ($Ligar -match 'github\.com[/:]([^/]+)/') {
 			$dono = $Matches[1]
 			try { $id = (Invoke-RestMethod "https://api.github.com/users/$dono" -UserAgent 'commit-diario').id } catch { Stop-Aqui 'nao consegui ler o usuario no GitHub' }
@@ -36,7 +31,7 @@ if ($Ligar) {
 	} else { git -C $pasta remote set-url origin $Ligar }
 } else {
 	if (-not (Test-Path "$pasta\.git")) { Stop-Aqui 'ainda nao foi ligado: use -Ligar <endereco>' }
-	$env:GIT_TERMINAL_PROMPT = '0'      # sozinho, nao abre janela de login
+	$env:GIT_TERMINAL_PROMPT = '0'
 	$env:GCM_INTERACTIVE = 'never'
 }
 

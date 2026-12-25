@@ -1,12 +1,11 @@
 #include "comum.h"
 #include "corrotina.h"
-#include <windows.h>
-#include <compressapi.h>
+#include "imagem.h"
+#include "sistema.h"
 #include <cstdarg>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
-#pragma comment(lib, "cabinet.lib")
 
 std::mt19937& dice() {
 	static std::mt19937 d{std::random_device{}()};
@@ -25,29 +24,16 @@ std::string format(const char* f, ...) {
 // ---------- jogo num arquivo só ----------
 
 namespace {
-struct Entry { uint8_t kind; uint64_t at; uint32_t len, size; };      // kind: 0 como está, 1 comprimido, 2 som comprimido
+struct Entry { uint8_t kind; uint64_t at; uint32_t len, size; };      // kind: 0 como está, 1 comprimido, 2 som comprimido, 3 e 4 o mesmo em deflate
 struct Pack {
 	const uint8_t* base = nullptr;
 	std::map<std::string, Entry> files;
 	Pack() {
-		wchar_t me[MAX_PATH * 2];
-		GetModuleFileNameW(nullptr, me, MAX_PATH * 2);
-		HANDLE f = CreateFileW(me, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-		if (f == INVALID_HANDLE_VALUE) return;
-		LARGE_INTEGER n{};
-		GetFileSizeEx(f, &n);
-		const uint64_t size = n.QuadPart;
-		char foot[20]{};
-		DWORD got = 0;
-		LARGE_INTEGER tail;
-		tail.QuadPart = -20;
-		bool ok = size > 20 && SetFilePointerEx(f, tail, nullptr, FILE_END) && ReadFile(f, foot, 20, &got, nullptr) && got == 20 && !memcmp(foot + 12, "AURORA01", 8);
-		HANDLE m = ok ? CreateFileMappingW(f, nullptr, PAGE_READONLY, 0, 0, nullptr) : nullptr;
-		CloseHandle(f);
-		if (!m) return;
-		base = (const uint8_t*)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
-		CloseHandle(m);
-		if (!base) return;
+		uint64_t size = 0;
+		const uint8_t* all = sistema::map(sistema::program(), size);
+		if (!all || size <= 20 || memcmp(all + size - 8, "AURORA01", 8)) return;
+		base = all;
+		const uint8_t* foot = all + size - 20;
 		uint64_t at = 0;
 		uint32_t count = 0;
 		memcpy(&at, foot, 8);
@@ -81,12 +67,9 @@ std::string read_asset(const std::string& name) {
 	const uint8_t* from = pack().base + e.at;
 	if (e.kind == 0) return std::string((const char*)from, e.len);
 	std::string s(e.size, 0);
-	DECOMPRESSOR_HANDLE h = nullptr;
-	SIZE_T n = 0;
-	bool ok = CreateDecompressor(COMPRESS_ALGORITHM_XPRESS_HUFF, nullptr, &h) && Decompress(h, from, e.len, s.data(), s.size(), &n) && n == s.size();
-	if (h) CloseDecompressor(h);
+	bool ok = e.kind > 2 ? imagem::inflate(from, e.len, (uint8_t*)s.data(), s.size()) : sistema::unpack(from, e.len, s);
 	if (!ok) return "";
-	if (e.kind == 2 && s.size() > 44) {                  // desfaz a diferença entre amostras
+	if ((e.kind == 2 || e.kind == 4) && s.size() > 44) {                  // desfaz a diferença entre amostras
 		int16_t ch;
 		memcpy(&ch, s.data() + 22, 2);
 		for (int c = 0; c < ch; c++) {
@@ -106,12 +89,10 @@ std::string read_asset(const std::string& name) {
 
 const std::wstring& root() {
 	static std::wstring r = [] {
-		wchar_t me[MAX_PATH * 2];
-		GetModuleFileNameW(nullptr, me, MAX_PATH * 2);
-		std::filesystem::path p = std::filesystem::path(me).parent_path();
-		if (packed()) return p.wstring() + L"\\";
+		std::filesystem::path p = std::filesystem::path(sistema::program()).parent_path();
+		if (packed()) return p.wstring() + BARRA;
 		for (int i = 0; i < 6; i++) {        // sobe até achar as pastas do jogo
-			if (std::filesystem::exists(p / "art") && std::filesystem::exists(p / "shaders")) return p.wstring() + L"\\";
+			if (std::filesystem::exists(p / "art") && std::filesystem::exists(p / "shaders")) return p.wstring() + BARRA;
 			if (!p.has_parent_path() || p == p.parent_path()) break;
 			p = p.parent_path();
 		}
@@ -121,16 +102,30 @@ const std::wstring& root() {
 }
 
 std::wstring wide(const std::string& s) {
-	int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
-	std::wstring w(n, 0);
-	MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), n);
+	std::wstring w;
+	for (size_t i = 0; i < s.size();) {
+		unsigned c = (unsigned char)s[i++];
+		int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+		if (more) c &= 0x3F >> more;
+		while (more-- && i < s.size()) c = c << 6 | (s[i++] & 0x3F);
+		if (sizeof(wchar_t) == 2 && c > 0xFFFF) {
+			w += (wchar_t)(0xD800 + ((c - 0x10000) >> 10));
+			w += (wchar_t)(0xDC00 + ((c - 0x10000) & 0x3FF));
+		} else w += (wchar_t)c;
+	}
 	return w;
 }
 
 std::string narrow(const std::wstring& w) {
-	int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
-	std::string s(n, 0);
-	WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
+	std::string s;
+	for (size_t i = 0; i < w.size(); i++) {
+		unsigned c = (unsigned)w[i];
+		if (sizeof(wchar_t) == 2 && c >= 0xD800 && c < 0xDC00 && i + 1 < w.size()) c = 0x10000 + ((c - 0xD800) << 10) + ((unsigned)w[++i] - 0xDC00);
+		if (c < 0x80) { s += (char)c; continue; }
+		int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3;
+		s += (char)((0xF00 >> more & 0xFF) | c >> (6 * more));
+		while (more--) s += (char)(0x80 | (c >> (6 * more) & 0x3F));
+	}
 	return s;
 }
 

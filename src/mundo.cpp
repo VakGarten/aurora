@@ -32,6 +32,7 @@ World::World(const std::string& id, const std::string& arrival) {
 		for (int x = 0; x < size.x; x++) {
 			size_t a = stills.size(), b = lamps.size(), e = emitters.size();
 			dress({x, y});
+			adorn({x, y});
 			for (size_t i = a; i < stills.size(); i++) stills[i].cell = {x, y};
 			for (size_t i = b; i < lamps.size(); i++) lamps[i].cell = {x, y};
 			for (size_t i = e; i < emitters.size(); i++) emitters[i].cell = {x, y};
@@ -213,18 +214,38 @@ void World::make_mask() {
 	mask = video::make(size.x, size.y, px);
 }
 
+char World::wall_at(V2i c) const {
+	char g = at(c);
+	if (in(WALL, g)) return g;
+	auto e = exits.find(c);
+	return e != exits.end() && info->saidas.at(e->second).tile >= 14 && at(c + V2i{0, -1}) == '#' ? 'E' : g;
+}
+World::Portal World::portal(V2i c) const {
+	Portal p;
+	char g = wall_at(c);
+	int tile = in("JKE", g) ? wall_tile(c) - 16 : -1;
+	if (tile < 13 || tile > 15) return p;
+	int left = 0, right = 0;
+	while (wall_at(c - V2i{left + 1, 0}) == g && wall_tile(c - V2i{left + 1, 0}) == tile + 16) left++;
+	while (wall_at(c + V2i{right + 1, 0}) == g && wall_tile(c + V2i{right + 1, 0}) == tile + 16) right++;
+	int all = left + right + 1, first = left / 4 * 4;
+	p.kind = tile - 13;
+	p.n = std::min(4, all - first);
+	p.k = left - first;
+	return p;
+}
 /// Parede vista de frente: tem chão logo abaixo.
 bool World::is_front(V2i c) const {
-	char g = at(c);
+	char g = wall_at(c);
 	if (!in(WALL, g)) return false;
-	char below = at(c + V2i{0, 1});
+	char below = wall_at(c + V2i{0, 1});
 	return (g != '#' && g != 'f') || (below && !in(WALL, below));
 }
 int World::wall_mask(V2i c) const {
 	const V2i d[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 	int m = 0;
 	for (int i = 0; i < 4; i++) {
-		char g = at(c + d[i]);
+		char g = wall_at(c + d[i]);
 		if (g && (!in(WALL, g) || is_front(c + d[i]))) m |= 1 << i;
 	}
 	return m;
@@ -232,8 +253,8 @@ int World::wall_mask(V2i c) const {
 /// Paredes com volume: a face ganha uma fileira de tijolos a mais e, quando há chão atrás, o topo aparece.
 bool World::has_cap(V2i c) const {
 	V2i up = c + V2i{0, -1};
-	char g = at(up);
-	return in(WALL, at(c)) && g && !in(WALL, g) && !in("RHWD", g) && wall_tile(up) < 0;
+	char g = wall_at(up);
+	return in(WALL, wall_at(c)) && g && !in(WALL, g) && !in("RHWD", g) && wall_tile(up) < 0;
 }
 /// Sobe um pouco o que ficaria tapado pelo topo da parede logo abaixo.
 void World::lift(V2i c, size_t still, size_t lamp, size_t emitter) {
@@ -249,9 +270,9 @@ bool World::behind_wall(V2i c) const { return !in(WALL, at(c)) && has_cap(c + V2
 void World::draw_cap(V2i c, Tex* tiles) {
 	bool front = is_front(c), open = has_cap(c);
 	V2i up = c + V2i{0, -1};
-	float x = c.x * T, y = c.y * T, half = TOP / 2;
+	const float x = c.x * T, y = c.y * T, half = TOP / 2;
 	auto piece = [&](int tile, Rect src, Rect dst) { video::world.image(tiles, {(tile % 16) * 32.0f + src.x, (tile / 16) * 32.0f + src.y, src.w, src.h}, dst); };
-	auto sides = [&](V2i q) { return (in(WALL, at(q + V2i{1, 0})) ? 0 : 2) | (in(WALL, at(q + V2i{-1, 0})) ? 0 : 8); };
+	auto sides = [&](V2i q) { return (in(WALL, wall_at(q + V2i{1, 0})) ? 0 : 2) | (in(WALL, wall_at(q + V2i{-1, 0})) ? 0 : 8); };
 	if (!open) {                                         // a parede continua para trás: só a fileira a mais e a borda dela
 		if (!in(WALL, at(up)) || is_front(up)) return;
 		int m = wall_mask(up) & 10;
@@ -268,11 +289,61 @@ void World::draw_cap(V2i c, Tex* tiles) {
 				piece(0, {8, 12, 6, 2}, {d < 0 ? x - 3 : x + T, y - COURSE - TOP + 3, 3, 1});
 	}
 	if (!front) return;
-	piece(16, {0, 24, 32, 8}, {x, y - COURSE, T, COURSE});
+	int h = hash_at(c);
+	piece(16 + (at(c) == '#' && h % 5 == 0 ? h % 4 : 0), {0, 24, 32, 8}, {x, y - COURSE, T, COURSE});
 	for (int d : {-1, 1}) {
 		V2i n = c + V2i{d, 0};
 		if (in(WALL, at(n)) && !is_front(n) && !has_cap(n)) piece(d < 0 ? 2 : 8, {d < 0 ? 26.0f : 0.0f, 12, 6, 8}, {d < 0 ? x - 3 : x + T, y - COURSE, 3, COURSE});
 	}
+	if (int k = wall_ornament(c); k >= 0) video::world.image(video::tex("adornos" + arte), {k * 32.0f, (h / 3 % 2) * 48.0f, 32, 48}, {x, y - 8, 16, 24});
+	if (Portal p = portal(c); p.kind >= 0) video::world.image(video::tex("portas" + arte), {(p.n - 1) * 128.0f + p.k * 32.0f, p.kind * 48.0f, 32, 48}, {x, y - 8, 16, 24});
+}
+void World::adorn(V2i c) {
+	static const std::map<std::string, Col> GLASS = {{"", {1.0f, 0.6f, 0.25f}}, {"santuario", {1.0f, 0.6f, 0.25f}}, {"brejo", {0.35f, 1.0f, 0.75f}}, {"catacumba", {0.6f, 1.0f, 0.3f}}, {"mosteiro", {0.5f, 0.8f, 1.1f}},
+		{"forja", {1.0f, 0.45f, 0.15f}}, {"cidadela", {1.0f, 0.7f, 0.35f}}, {"observatorio", {0.65f, 0.45f, 1.1f}}, {"vazio", {0.6f, 0.45f, 1.1f}}};
+	int k = wall_ornament(c);
+	V2 p{c.x * T + 8, c.y * T + 10};
+	auto it = GLASS.find(info->arte);
+	Col glass = it == GLASS.end() ? Col{1.0f, 0.7f, 0.4f} : it->second;
+	const std::string& a = info->arte;
+	if (k == 3 || k == 8) lamp(p, {1.0f, 0.70f, 0.36f}, k == 8 ? 0.75f : 0.5f, 0.75f, false, true);
+	else if (k == 4) lamp(p + V2(0, 10), glass, 0.8f, 1.0f, false, false);
+	else if (k == 10) lamp(p, glass, 0.4f, 0.55f, false, false);
+	else if (k == 7 && (a == "forja" || a == "vazio" || a == "observatorio")) lamp(p + V2(0, 4), glass, 0.5f, 0.6f, false, false);
+}
+int World::wall_ornament(V2i c) const {
+	if (at(c) != '#' || !is_front(c)) return -1;
+	int h = hash_at(c);
+	bool post = c.x % 5 == 2 && is_front(c + V2i{-1, 0}) && is_front(c + V2i{1, 0});
+	for (int d : {-1, 1})
+		if (char g = wall_at(c + V2i{d, 0}); g != '#' && in(WALL, g)) return -1;
+	if (char g = at(c + V2i{0, 1}); in("pQ", g)) return -1;
+	const std::string& a = info->arte;
+	bool wild = a == "brejo" || a.empty() || a == "vazio";
+	if (post && !wild) return 0;
+	if (h % 100 >= (wild ? 34 : 46)) return -1;
+	static const std::map<std::string, std::vector<int>> KINDS = {
+		{"", {7, 7, 5, 2, 10, 8, 3}}, {"santuario", {1, 1, 4, 3, 7, 8, 6}}, {"brejo", {7, 7, 7, 5, 9, 2}}, {"catacumba", {3, 3, 2, 10, 5, 8, 1, 7}}, {"mosteiro", {7, 7, 4, 1, 3, 8}},
+		{"forja", {7, 2, 2, 1, 6, 9, 10}}, {"cidadela", {1, 1, 4, 4, 6, 3, 8}}, {"observatorio", {4, 4, 1, 10, 7, 8, 3}}, {"vazio", {7, 7, 5, 10, 9, 4}}};
+	auto it = KINDS.find(a);
+	if (it == KINDS.end()) return -1;
+	return it->second[(h / 7) % it->second.size()];
+}
+int World::floor_mark(V2i c) const {
+	char g = at(c);
+	if (!in(".:", g) || exits.count(c)) return -1;
+	int h = hash_at(c + V2i{17, 5});
+	if (h % 100 >= 13) return -1;
+	static const std::map<std::string, std::vector<int>> KINDS = {
+		{"", {0, 1, 7, 2, 4}}, {"santuario", {0, 1, 2, 3, 6, 7, 12}}, {"brejo", {2, 3, 13, 5, 4}}, {"catacumba", {4, 0, 1, 12, 7, 6, 15}}, {"mosteiro", {9, 9, 7, 0, 13}},
+		{"forja", {10, 10, 0, 14, 7}}, {"cidadela", {0, 1, 5, 12, 15, 7}}, {"observatorio", {11, 6, 0, 1, 11}}, {"vazio", {11, 11, 0, 1, 7}}};
+	std::string a = info->arte;
+	if (a.empty() && g == '.') {
+		static const std::vector<int> GRASS = {13, 13, 5, 7, 3};
+		return GRASS[(h / 7) % GRASS.size()];
+	}
+	auto it = KINDS.find(a);
+	return it == KINDS.end() ? -1 : it->second[(h / 7) % it->second.size()];
 }
 int World::wall_tile(V2i c) const {
 	char g = at(c);
@@ -1190,14 +1261,25 @@ void World::draw() {
 	scene.wave_r = wave_age * 210;
 	scene.wave_k = wave_age < 0.9f ? wave_force * (1 - wave_age / 0.9f) : 0;
 	scene.rays = info->raios;
+	static const std::map<std::string, Col> FLOOR = {{"caverna", {0.42f, 0, 0, 0}}, {"santuario", {0.26f, 0, 0, 0}}, {"brejo", {0.50f, 0, 0, 0}}, {"catacumba", {0.36f, 0, 0, 0}}, {"mosteiro", {0.24f, 0.10f, 0, 0}},
+		{"forja", {0, 0.05f, 1, 0}}, {"cidadela", {0.15f, 0.22f, 0, 0}}, {"observatorio", {0, 0.34f, 0, 0}}, {"vazio", {0, 0.30f, 0, 0}}};
+	auto wet = FLOOR.find(info->id);
+	Col gloss = wet == FLOOR.end() ? Col{0, 0, 0, 0} : wet->second;
+	scene.wet = gloss.r;
+	scene.polish = gloss.g;
+	scene.heat = gloss.b;
 	scene.ready = true;
 
 	Tex* tiles = video::tex(tiles_);
 	V2i a = pos_cell({c.x, c.y}), b = pos_cell({c.x + W, c.y + H});
 	for (int y = a.y; y <= b.y; y++)
 		for (int x = a.x; x <= b.x; x++) {
-			int i = wall_tile({x, y});
+			int i = portal({x, y}).kind >= 0 ? 16 : wall_tile({x, y});
 			if (i >= 0) walls.image(tiles, {(i % 16) * 32.0f, (i / 16) * 32.0f, 32, 32}, {x * T, y * T, T, T});
+			else if (int m = floor_mark({x, y}); m >= 0) {
+				int h = hash_at({x, y});
+				walls.image(video::tex("marcas"), {m * 48.0f, 0, 48, 48}, {x * T - 4 + h % 5 - 2, y * T - 4 + h % 3 - 1, 24, 24}, {1, 1, 1, m == 6 || m == 11 ? 0.55f : 0.85f}, h % 2 == 0);
+			}
 		}
 
 	std::vector<V2i> caps;

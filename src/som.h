@@ -1,5 +1,5 @@
 #pragma once
-// Sons e música com XAudio2. Use sfx::play("coin") ou sfx::music("music_boss").
+// Sons e música. Use sfx::play("coin") ou sfx::music("music_boss").
 #include "comum.h"
 
 namespace sfx {

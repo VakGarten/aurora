@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <map>
 #include <memory>
@@ -10,6 +13,15 @@
 #include <set>
 #include <string>
 #include <vector>
+
+#ifdef _WIN32
+#define BARRA L"\\"
+#else
+#define BARRA L"/"
+#include <strings.h>
+#define sscanf_s sscanf
+#define _strnicmp strncasecmp
+#endif
 
 constexpr float PI = 3.14159265f, TAU = PI * 2.0f;
 

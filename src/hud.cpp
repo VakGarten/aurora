@@ -9,21 +9,37 @@ Hud hud;
 using video::tex;
 
 namespace ui {
-void box(const std::string& art, float m, Rect r, Col c, bool tile) {
+void box(const std::string& art, float m, Rect r, Col c) {
+	if (art == "ui_window") { m = 20; r = r.grow(3); }
+	else if (art == "ui_panel") { m = 13; r = r.grow(2); }
 	Tex* t = tex(art);
-	const float xs[4] = {0, m, t->w - m, (float)t->w}, ys[4] = {0, m, t->h - m, (float)t->h};
-	const float xd[4] = {r.x, r.x + m, r.x + r.w - m, r.x + r.w}, yd[4] = {r.y, r.y + m, r.y + r.h - m, r.y + r.h};
+	const float p = m * 2, mx = std::min(m, std::floor(r.w) / 2), my = std::min(m, std::floor(r.h) / 2);
+	const float xs[4] = {0, p, t->w - p, (float)t->w}, ys[4] = {0, p, t->h - p, (float)t->h};
+	const float xd[4] = {r.x, r.x + mx, r.x + r.w - mx, r.x + r.w}, yd[4] = {r.y, r.y + my, r.y + r.h - my, r.y + r.h};
 	for (int j = 0; j < 3; j++)
 		for (int i = 0; i < 3; i++) {
 			Rect s{xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]}, d{xd[i], yd[j], xd[i + 1] - xd[i], yd[j + 1] - yd[j]};
-			if (s.w <= 0 || s.h <= 0 || d.w <= 0 || d.h <= 0) continue;
-			int nx = tile && i == 1 ? std::max(1, (int)std::lround(d.w / s.w)) : 1, ny = tile && j == 1 ? std::max(1, (int)std::lround(d.h / s.h)) : 1;
-			for (int v = 0; v < ny; v++)
-				for (int u = 0; u < nx; u++) video::ui.image(t, s, {d.x + d.w * u / nx, d.y + d.h * v / ny, d.w / nx, d.h / ny}, c);
+			if (s.w > 0 && s.h > 0 && d.w > 0 && d.h > 0) video::ui.image(t, s, d, c);
 		}
 }
+void half(const std::string& art, V2 p, Col c, bool flip) {
+	Tex* t = tex(art);
+	video::ui.image(t, {0, 0, (float)t->w, (float)t->h}, {p.x, p.y, t->w / 2.0f, t->h / 2.0f}, c, flip);
+}
+void liquid(int kind, Rect r, float value, float ghost) {
+	auto snap = [&](float v) { return std::round(r.w * std::clamp(v, 0.0f, 1.0f) * 2) / 2; };
+	float full = snap(value), old = snap(ghost), run = std::fmod(std::floor(video::clock * 14) / 2 + kind * 13.0f, 64.0f);
+	if (old > full) video::ui.rect({r.x + full, r.y, old - full, r.h}, hex("f0d8a8"));
+	for (float x = 0; x < full;) {
+		float w = std::min(full - x, 64 - run);
+		video::ui.image(tex("hud_liquidos"), {run * 2, kind * 16.0f, w * 2, r.h * 2}, {r.x + x, r.y, w, r.h});
+		x += w;
+		run = 0;
+	}
+	if (full > 0.5f && full < r.w) video::ui.rect({r.x + full - 0.5f, r.y, 0.5f, r.h}, Col{1, 1, 1, 0.75f});
+}
 void text(float x, float y, const std::string& s, Col c, float w, Align a) { font::draw(video::ui, x, y, s, c, w, a); }
-void window(Rect r) { box("ui_window", 11, r, WHITE, true); }
+void window(Rect r) { box("ui_window", 20, r); }
 }  // namespace ui
 
 static void panel(Rect r) { ui::box("ui_panel", 8, r); }
@@ -111,6 +127,7 @@ void Hud::shout(const std::string& w, const std::string& t) { shout_who = w; sho
 
 Task<int> Hud::menu(std::string t, std::string s, Options o, float d, int start) {
 	story::paused = true;
+	sheet = false;
 	title = t;
 	sub = s;
 	options = o;
@@ -119,6 +136,27 @@ Task<int> Hud::menu(std::string t, std::string s, Options o, float d, int start)
 	age = 0;
 	mode = MENU;
 	int r = co_await chosen;
+	story::lock();
+	co_return r;
+}
+
+Task<int> Hud::traits(int start) {
+	static const Game::Trait ALL[] = {Game::VIGOR, Game::FOLEGO, Game::FORCA, Game::FE};
+	Game n = game;
+	for (auto k : ALL) n.trait[k]++;
+	n.level++;
+	story::paused = true;
+	options = {format("vida %d > %d", game.max_hp(), n.max_hp()), format("fôlego %d > %d", (int)game.max_stamina(), (int)n.max_stamina()),
+		format("ataque %d > %d", game.attack_power(), n.attack_power()),
+		format("feitiço %d > %d, magia %d > %d", game.magic_power(), n.magic_power(), game.max_mp(), n.max_mp()), "Voltar"};
+	title = format("Nível %d", game.level);
+	sheet = true;
+	dim = 0.7f;
+	sel = std::clamp(start, 0, 4);
+	age = 0;
+	mode = MENU;
+	int r = co_await chosen;
+	sheet = false;
 	story::lock();
 	co_return r;
 }
@@ -166,6 +204,7 @@ void Hud::toast(const std::string& t) { toast_text = t; toast_age = 0; }
 Rect Hud::options_box() const {
 	float w = 0, n = (float)rows();
 	for (auto& o : options) w = std::max(w, font::width(o));
+	if (sheet) return {22, 26, 160, 124};
 	if (mode == MENU) {
 		Rect r{0, 100, std::ceil(w) + 46, n * 12 + 15};
 		r.x = std::round(160 - r.w / 2);
@@ -189,6 +228,8 @@ void Hud::update(float dt) {
 	hp_ghost = std::max((float)game.hp / game.max_hp(), hp_ghost - dt * 0.35f);
 	if (game.hp < last_hp) hurt = 0.35f;
 	last_hp = game.hp;
+	if (story::world)
+		for (Boss* b : story::world->bosses(true)) b->ghost = std::max((float)b->hp / b->max_hp, b->ghost - dt * 0.22f);
 	hurt = std::max(0.0f, hurt - dt);
 	if (mode == NONE) return;
 	if (mode == BAG) return bag.update(dt);
@@ -233,7 +274,7 @@ void Hud::update(float dt) {
 		// o mouse também escolhe
 		Rect b = options_box();
 		V2 m = input::mouse();
-		int row = (int)std::floor((m.y - b.y - 7) / 12);
+		int row = (int)std::floor((m.y - b.y - 7) / row_h());
 		bool over = b.has(m) && row >= 0 && row < rows();
 		row += first_row();
 		if (over && !(m == last_mouse) && rows() == (int)options.size()) sel = row;
@@ -254,83 +295,164 @@ void Hud::update(float dt) {
 
 // ---------- desenho ----------
 
-/// Barra com três tons chapados: brilho, cor e sombra.
-static void bar(float x, float y, float w, float h, float value, const char* a, const char* b, const char* c, float ghost = 0) {
-	fill(x - 2, y - 1, w + 4, h + 2, "120b16");
-	fill(x - 1, y - 2, w + 2, h + 4, "120b16");
-	fill(x - 1, y - 1, w + 2, h + 2, "8c6234");
-	fill(x - 1, y - 1, w + 2, 1, "c08a3a");
-	fill(x, y, w, h, "1c1210");
-	fill(x, y, std::round(w * std::clamp(ghost, 0.0f, 1.0f)), h, "e8c9a0");
-	float f = std::round(w * std::clamp(value, 0.0f, 1.0f));
-	fill(x, y, f, h, b);
-	fill(x, y, f, 1, a);
-	if (h > 3) fill(x, y + h - 1, f, 1, c);
+static std::string points(int n) {
+	std::string s = std::to_string(std::abs(n));
+	for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert(i, ".");
+	return n < 0 ? "-" + s : s;
 }
 
-static void quick(float x, float y, int icon, const char* key, bool on, int amount = -1) {
-	Col c = on ? WHITE : Col{0.4f, 0.38f, 0.45f, 1};
-	ui::box("ui_slot", 3, {x, y, 22, 22});
-	if (icon < 0) video::ui.image(tex("items"), {9 * 32.0f, 0, 32, 32}, {x + 3, y + 3, 16, 16}, c);
-	else video::ui.image(tex("icons"), {icon * 40.0f, 0, 40, 40}, {x + 1, y + 1, 20, 20}, c);
-	video::ui.whole(tex("ui_key"), {x - 3, y - 5});
-	font::draw(video::ui, x - 1, y - 7, key, INK, 0, ESQ, 1, false);
-	if (amount >= 0) ui::text(x + 1, y + 10, std::to_string(amount), amount > 0 ? PAPER : hex("d8584a"), 19, DIR);
+static void rail(const char* art, float x, float y, float fill, float cap, Col c = WHITE) {
+	Tex* t = tex(art);
+	float h = (float)t->h, end = t->w - 56.0f;
+	video::ui.image(t, {0, 0, 24, h}, {x, y, 12, h / 2}, c);
+	for (float at = 0; at < fill - cap;) {
+		float w = std::min(16.0f, fill - cap - at);
+		video::ui.image(t, {24, 0, w * 2, h}, {x + 12 + at, y, w, h / 2}, c);
+		at += w;
+	}
+	video::ui.image(t, {56, 0, end, h}, {x + 12 + fill - cap, y, end / 2, h / 2}, c);
 }
+
+static void quick(float cx, float cy, int icon, const char* key, bool on, int amount = -1) {
+	Col c = on ? WHITE : Col{0.4f, 0.38f, 0.45f, 1};
+	ui::half(amount >= 0 ? "hud_vaso_grande" : "hud_vaso", {cx - 16, cy - 16.5f});
+	if (icon < 0) video::ui.image(tex("items"), {9 * 32.0f, 0, 32, 32}, {cx - 8, cy - 8, 16, 16}, c);
+	else video::ui.image(tex("icons"), {icon * 40.0f, 0, 40, 40}, {cx - 10, cy - 10, 20, 20}, c);
+	ui::box("ui_key", 3, {cx - 15, cy - 15, 9, 10});
+	font::draw(video::ui, cx - 13, cy - 17, key, INK, 0, ESQ, 1, false);
+	if (amount >= 0) ui::text(cx - 9, cy + 1, std::to_string(amount), amount > 0 ? PAPER : hex("d8584a"), 19, DIR);
+}
+
+static void soul_icon(float x, float y, float s, Col c = WHITE) { video::ui.image(tex("icons"), {37 * 40.0f, 0, 40, 40}, {x, y, s, s}, c); }
 
 void Hud::draw_bars() {
 	float jolt = int(hurt * 30) % 2 == 1 ? 1.0f : 0.0f;
-	ui::box("ui_slot", 3, {4, 4, 32, 32});
-	fill(7, 7, 26, 26, hurt > 0 ? "6b2230" : "3a2620");
-	int mood = hurt > 0 || game.hp * 4 <= game.max_hp() ? 3 : 0;
-	video::ui.image(tex("face_hero"), {mood * 64.0f + 22, 13, 26, 26}, {7 + jolt, 7, 26, 26});
-	ui::box("ui_tag", 3, {4, 34, 32, 14});
-	ui::text(4, 34, format("Nv %d", game.level), GOLD, 32, CENTRO);
-	bar(41, 7, std::min(110.0f, 50.0f + game.max_hp()), 6, (float)game.hp / game.max_hp(), "e0685a", "a52a34", "651524", hp_ghost);
-	bar(41, 18, std::min(110.0f, 34.0f + game.max_mp() * 2), 4, game.mp / game.max_mp(), "7fb4dc", "3a6aa8", "24406e");
-	bool weak = tired > 0 && int(time * 12) % 2;
-	bar(41, 27, std::min(110.0f, 20 + game.max_stamina() * 0.55f), 3, game.stamina / game.max_stamina(), weak ? "ffb090" : "b8e07a", weak ? "b05038" : "6a9a3c", "3c5a22");
-	video::ui.image(tex("icons"), {37 * 40.0f, 0, 40, 40}, {39, 34, 14, 14});
-	std::string souls = std::to_string((int)std::lround(soul_count));
-	ui::text(53, 34, souls, hex("a8e6ea"));
-	float cx = 60 + font::width(souls);
-	video::ui.whole(tex("ui_coin"), {cx, 36});
-	ui::text(cx + 11, 34, std::to_string(game.gold), PAPER);
-	if (game.count("chave_rei") > 0 && !game.gate_open) video::ui.image(tex("icons"), {item("chave_rei").icon * 40.0f, 0, 40, 40}, {cx + 34, 28, 20, 20});
-	Player* pl = story::world ? story::world->player : nullptr;
-	if (pl && (pl->toxin > 0 || game.poison > 0)) {      // veneno juntando, ou já agindo
-		bool ill = game.poison > 0;
-		ui::text(41, 46, ill ? "Veneno!" : "Veneno", hex(ill ? "b8f05a" : "8fa85a"));
-		bar(84, 52, 44, 2, ill ? game.poison / 9 : pl->toxin, "d0f07a", ill ? "8fc83a" : "5f7a34", "3c5a22");
+	bool low = game.hp * 4 <= game.max_hp(), weak = tired > 0 && int(time * 12) % 2;
+	float hp_w = std::min(98.0f, 46.0f + game.max_hp() * 0.7f), mp_w = std::min(92.0f, 34.0f + game.max_mp() * 1.4f), st_w = std::min(88.0f, 20 + game.max_stamina() * 0.42f);
+	rail("hud_folego", 36, 23.5f, st_w, 2);
+	ui::liquid(2, {48, 29, st_w, 4}, game.stamina / game.max_stamina());
+	if (weak) video::ui.rect({48, 29, st_w, 4}, hex("c03020", 0.6f));
+	rail("hud_magia", 36, 15, mp_w, 2.5f);
+	ui::liquid(1, {48, 20.5f, mp_w, 5}, game.mp / game.max_mp());
+	rail("hud_vida", 36, 4, hp_w, 4.5f, hurt > 0 ? Col{1, 0.75f, 0.7f, 1} : WHITE);
+	ui::liquid(0, {48, 10, hp_w, 8}, (float)game.hp / game.max_hp(), hp_ghost);
+	if (low) video::ui.rect({48, 10, hp_w * game.hp / std::max(1, game.max_hp()), 8}, Col{1, 0.9f, 0.8f, 0.22f + 0.22f * std::sin(time * 7)});
+	for (int i = 1; i < 4; i++) video::ui.rect({48 + std::round(hp_w * i / 4), 10, 0.5f, 8}, Col{0.05f, 0, 0.02f, 0.5f});
+
+	ui::half("hud_fundo", {11, 12});
+	int mood = hurt > 0 || low ? 3 : 0;
+	for (int i = 0; i < 28; i++) {
+		float half = std::floor(std::sqrt(std::max(0.0f, 196 - (i - 13.5f) * (i - 13.5f))));
+		video::ui.image(tex("face_hero"), {mood * 64.0f + 32 - half * 2, 4 + i * 2.0f, half * 4, 2}, {26 - half + jolt, 13.0f + i, half * 2, 1}, hurt > 0 ? Col{1, 0.6f, 0.55f, 1} : WHITE);
 	}
-	std::string on;                              // o que o admin deixou ligado
+	ui::half("hud_retrato", {0, 0});
+	ui::text(6, 41, format("Nv %d", game.level), GOLD, 40, CENTRO);
+
+	bool can = game.souls >= game.level_cost() && game.level < 99;
+	std::string souls = points((int)std::lround(soul_count)), gold = points(game.gold);
+	float sw = font::width(souls), cx = 66 + sw + 8, all = cx + 11 + font::width(gold) - 48;
+	for (int i = 0; i < 12; i++) video::ui.rect({46 + i * (all + 14) / 12, 37, (all + 14) / 12, 13}, Col{0.03f, 0.015f, 0.03f, 0.62f * (1 - i / 12.0f * 0.8f)});
+	soul_icon(49, 36, 14);
+	ui::text(65, 37, souls, hex("a8e6ea"));
+	ui::half("ui_moeda", {cx, 39});
+	ui::text(cx + 11, 37, gold, PAPER);
+	video::ui.rect({50, 50, 48, 2}, hex("0a0609"));
+	ui::liquid(5, {50, 50, 48, 2}, (float)game.souls / game.level_cost());
+	if (can) ui::half("hud_sinal4", {cx + 14 + font::width(gold), 36 + std::round(std::sin(time * 5) * 2) / 2}, Col{1, 1, 1, 0.75f + 0.25f * std::sin(time * 5)});
+	if (game.count("chave_rei") > 0 && !game.gate_open) video::ui.image(tex("icons"), {item("chave_rei").icon * 40.0f, 0, 40, 40}, {cx + 34, 33, 20, 20});
+
+	Player* pl = story::world ? story::world->player : nullptr;
+	bool ill = game.poison > 0;
+	if (pl && (pl->toxin > 0 || ill)) {
+		rail("hud_folego", 36, 49.5f, 44, 2);
+		ui::liquid(3, {48, 55, 44, 4}, ill ? game.poison / 9 : pl->toxin);
+		ui::text(108, 51, ill ? "Veneno!" : "Veneno", hex(ill ? "b8f05a" : "8fa85a"));
+	}
+	std::string on;
 	if (admin.god) on += "DEUS ";
 	if (admin.endless) on += "INFINITO ";
 	if (admin.ghost) on += "FANTASMA ";
-	if (!on.empty()) ui::text(4, 58, on, hex("7fd8c8"));
+	if (!on.empty()) ui::text(4, 62, on, hex("7fd8c8"));
 	if (mode != NONE) return;
-	quick(243, 154, item(game.weapon()).icon, "J", true);
-	if (game.cosmic()) quick(268, 154, item("quebra_mundos").icon, "K", true);
-	else quick(268, 154, -1, "K", game.mp >= 3 || admin.endless);
+	quick(242, 160, item(game.weapon()).icon, "J", true);
+	if (game.cosmic()) quick(272, 160, item("quebra_mundos").icon, "K", true);
+	else quick(272, 160, -1, "K", game.mp >= 3 || admin.endless);
 	bool flask = game.count("frasco") > 0 && (game.sips > 0 || !game.count("pocao"));
-	quick(293, 154, flask ? 47 : 0, "Q", (flask ? game.sips : game.count("pocao")) > 0, flask ? game.sips : game.count("pocao"));
+	quick(302, 160, flask ? 47 : 0, "Q", (flask ? game.sips : game.count("pocao")) > 0, flask ? game.sips : game.count("pocao"));
 	if (story::world) {
-		int row = 0;
-		for (Boss* b : story::world->bosses(true)) {
+		auto bosses = story::world->bosses(true);
+		int row = 0, many = (int)std::count_if(bosses.begin(), bosses.end(), [](Boss* b) { return !b->dying; });
+		for (Boss* b : bosses) {
 			if (b->dying) continue;
-			float y = 168 - row++ * 23.0f;
-			ui::text(40, y - 16, b->name, GOLD, 190, CENTRO);
-			bar(40, y, 190, 5, (float)b->hp / b->max_hp, "d0588a", "8a1f4a", "4c1030");
-			float p = b->stun > 0 ? 1.0f : b->poise / b->poise_max;       // postura: cheia, o chefe cai atordoado
-			if (p > 0.02f) fill(40 + 95 * (1 - p), y + 7, 190 * p, 1, b->stun > 0 && int(time * 10) % 2 ? "ffffff" : "f0b040");
+			float y = 162 - row++ * 25.0f, w = 160;
+			rail("hud_vida", 38, y - 6, w, 4.5f);
+			ui::liquid(4, {50, y, w, 8}, (float)b->hp / b->max_hp, b->ghost);
+			if (many == 1) ui::half("hud_asa", {5, y - 13});
+			else video::ui.image(tex("hud_asa"), {52, 0, 60, 64}, {31, y - 13, 30, 32});
+			float nw = font::width(b->name), mid = 50 + w / 2;
+			ui::half("hud_risca", {mid - nw / 2 - 52, y - 15});
+			ui::half("hud_risca", {mid + nw / 2 + 4, y - 15}, WHITE, true);
+			ui::text(50, y - 17, b->name, GOLD, w, CENTRO);
+			float p = b->stun > 0 ? 1.0f : b->poise / b->poise_max;
+			if (p > 0.02f) video::ui.rect({mid - w * p / 2, y + 8.5f, w * p, 1}, hex(b->stun > 0 && int(time * 10) % 2 ? "ffffff" : "ffc040"));
 		}
 	}
 	auto goal = font::wrap(game.objective(), 108);
 	float w = 0;
 	for (auto& l : goal) w = std::max(w, font::width(l));
-	w = std::ceil(w) + 14;
-	ui::box("ui_tag", 3, {316 - w, 4, w, goal.size() * 12.0f + 4});
-	for (size_t i = 0; i < goal.size(); i++) ui::text(316 - w, 6 + i * 12.0f, goal[i], PAPER, w, CENTRO);
+	w = std::ceil(w) + 20;
+	float h = goal.size() * 12.0f + 5, x = 314 - w;
+	ui::box("ui_tag", 5, {x, 4, w, h});
+	ui::half("hud_ponta", {x - 1, std::round(4 + h / 2 - 7.5f)});
+	ui::half("hud_ponta", {x + w - 8, std::round(4 + h / 2 - 7.5f)}, WHITE, true);
+	for (size_t i = 0; i < goal.size(); i++) ui::text(x, 6 + i * 12.0f, goal[i], PAPER, w, CENTRO);
+}
+
+void Hud::draw_traits() {
+	static const char* NAMES[] = {"Vigor", "Fôlego", "Força", "Fé"};
+	video::ui.rect({0, 0, 320, 180}, INK.fade(dim));
+	ui::window({14, 16, 292, 158});
+	ui::box("ui_plate", 6, {115, 11, 90, 15});
+	ui::text(115, 12, "Subir de nível", GOLD, 90, CENTRO);
+	int cost = game.level_cost(), left = game.souls - cost;
+	bool can = left >= 0 && game.level < 99;
+	const Col BLUE = hex("a8e6ea"), RED = hex("ff7a68"), GREEN = hex("a8e07a");
+	for (int i = 0; i < 5; i++) {
+		float y = 33 + i * 23.0f;
+		bool here = i == sel;
+		ui::box(here ? "ui_slot_on" : "ui_slot", 4, {24, y, 156, i < 4 ? 22.0f : 15.0f});
+		if (i == 4) { ui::text(24, y + 1, "Voltar", here ? GOLD : PAPER, 156, CENTRO); break; }
+		ui::half(format("hud_sinal%d", i), {27, y + 2.5f});
+		std::string now = format("%s %d", NAMES[i], game.trait[i]);
+		ui::text(47, y - 1, now, here ? GOLD : PAPER);
+		if (here && can) ui::text(50 + font::width(now), y - 1, format("> %d", game.trait[i] + 1), GREEN);
+		ui::text(47, y + 9, options[i], here ? PAPER : DIM);
+		std::string price = points(cost);
+		ui::text(120, y - 1, price, can ? BLUE : RED, 56, DIR);
+		soul_icon(176 - font::width(price) - 13, y, 11);
+	}
+	ui::box("ui_pane", 3, {186, 33, 110, 107});
+	auto line = [](float y, const std::string& a, const std::string& b, Col c) {
+		ui::text(192, y, a, DIM);
+		ui::text(192, y, b, c, 98, DIR);
+	};
+	ui::text(186, 38, title, GOLD, 110, CENTRO);
+	line(52, "Suas almas", points(game.souls), BLUE);
+	line(64, "Custo", points(cost), can ? BLUE : RED);
+	line(76, can ? "Vão sobrar" : "Faltam", points(std::abs(left)), can ? GREEN : RED);
+	ui::liquid(5, {192, 91, 98, 2}, (float)game.souls / cost);
+	ui::text(186, 96, "Depois deste", GOLD, 110, CENTRO);
+	Game next = game;
+	for (int i = 0; i < 2 && next.level < 98; i++) {
+		next.level++;
+		line(110 + i * 12.0f, format("Nível %d", next.level + 1), points(next.level_cost()), PAPER);
+	}
+	int times = 0;
+	long long bank = game.souls;
+	for (next = game; next.level < 99 && bank >= next.level_cost(); next.level++, times++) bank -= next.level_cost();
+	std::string tip = game.level >= 99 ? "Você chegou ao nível máximo." : !can ? "Faltam almas. Volte com mais." : times == 1 ? "Dá para subir 1 nível agora." : format("Dá para subir %d níveis agora.", times);
+	ui::text(24, 143, tip, can ? GREEN : RED, 272, CENTRO);
+	ui::text(24, 156, "Cada nível custa mais almas que o anterior.", DIM, 272, CENTRO);
 }
 
 void Hud::draw_page() {
@@ -373,6 +495,7 @@ void Hud::draw_page() {
 }
 
 void Hud::draw_menu() {
+	if (sheet) return draw_traits();
 	video::ui.rect({0, 0, 320, 180}, INK.fade(dim));
 	if (title.empty()) {
 		video::ui.whole(tex("logo"), {55, 14});

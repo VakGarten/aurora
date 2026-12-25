@@ -31,13 +31,14 @@
       <ConformanceMode>true</ConformanceMode>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>externo;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <SDLCheck>true</SDLCheck>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>opengl32.lib;gdi32.lib;windowscodecs.lib;xaudio2.lib;xinput.lib;ole32.lib;shell32.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>opengl32.lib;gdi32.lib;xaudio2.lib;xinput.lib;ole32.lib;shell32.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -48,6 +49,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="src\alto_win.cpp" />
     <ClCompile Include="src\cena.cpp" />
     <ClCompile Include="src\chefes.cpp" />
     <ClCompile Include="src\coisas.cpp" />
@@ -60,17 +62,25 @@
     <ClCompile Include="src\gl.cpp" />
     <ClCompile Include="src\historia.cpp" />
     <ClCompile Include="src\hud.cpp" />
+    <ClCompile Include="src\imagem.cpp" />
     <ClCompile Include="src\jogo.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\mapas.cpp" />
     <ClCompile Include="src\mochila.cpp" />
+    <ClCompile Include="src\motor_gl.cpp" />
+    <ClCompile Include="src\motor_vk.cpp" />
     <ClCompile Include="src\mundo.cpp" />
     <ClCompile Include="src\roteiro.cpp" />
     <ClCompile Include="src\seres.cpp" />
+    <ClCompile Include="src\sistema_win.cpp" />
     <ClCompile Include="src\som.cpp" />
     <ClCompile Include="src\video.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\alto.h" />
+    <ClInclude Include="src\imagem.h" />
+    <ClInclude Include="src\sistema.h" />
+    <ClInclude Include="src\teclas.h" />
     <ClInclude Include="src\cena.h" />
     <ClInclude Include="src\comum.h" />
     <ClInclude Include="src\console.h" />
@@ -81,6 +91,7 @@
     <ClInclude Include="src\historia.h" />
     <ClInclude Include="src\hud.h" />
     <ClInclude Include="src\jogo.h" />
+    <ClInclude Include="src\motor.h" />
     <ClInclude Include="src\mundo.h" />
     <ClInclude Include="src\pincel.h" />
     <ClInclude Include="src\roteiro.h" />

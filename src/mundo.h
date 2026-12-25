@@ -242,6 +242,7 @@ struct Boss : Foe {
 	Rect room;                                   // a arena
 	std::string state = "walk";                  // walk, warn, charge, rest ou stun
 	float timer = 1.2f, flash = 0, dead_time = 0, tall = 16;
+	float ghost = 1;
 	float poise = 0, poise_max = 100, stun = 0;  // abalo acumulado; atordoado por quanto tempo
 	V2 center() const override { return pos + V2(0, -tall); }
 	virtual bool enraged() const { return hp <= max_hp / 2; }
@@ -391,12 +392,18 @@ private:
 	void dress_deep(V2i c);
 	void draw_fog(Rect view);
 	void make_mask();
+	struct Portal { int kind = -1, n = 1, k = 0; };
+	char wall_at(V2i c) const;
+	Portal portal(V2i c) const;
 	bool is_front(V2i c) const;
 	int wall_mask(V2i c) const;
 	bool has_cap(V2i c) const;                   // tem chão atrás: ganha topo
 	bool behind_wall(V2i c) const;               // chão que o topo da parede de baixo tapa em parte
 	void lift(V2i c, size_t still, size_t lamp, size_t emitter);
 	void draw_cap(V2i c, Tex* tiles);
+	int wall_ornament(V2i c) const;
+	int floor_mark(V2i c) const;
+	void adorn(V2i c);
 	int wall_tile(V2i c) const;                  // quadro em tiles.png ou -1
 	V2i house_origin(V2i c) const;
 	Thing& prop(const char* art, Rect src, V2 foot, V2 p);
