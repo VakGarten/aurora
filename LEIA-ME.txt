@@ -1,0 +1,98 @@
+A LENDA DE AURORA, EM C++
+OpenGL 4.3, XAudio2 e XInput. Não usa nenhuma biblioteca de fora do Windows.
+
+ABRIR:  Aurora.sln no Visual Studio e F5.   JOGAR SEM O VISUAL STUDIO:  Jogar.bat
+F11 ou Alt+Enter: tela cheia.   O jogo salvo fica na pasta save.
+
+O JOGO EM DOIS ATOS
+  Primeiro ato: vila, floresta e caverna do Rei Sombrio. Segundo ato: o reino debaixo do trono, com 8 áreas e 8 lutas de chefe.
+  O segundo ato começa quando você devolve o Cristal. Um jogo salvo antigo, já terminado, entra nele sozinho ao continuar.
+
+  Fogueira (E)    cura, enche o frasco, sobe de nível, viaja e salva. Os inimigos comuns voltam.
+  Almas           caem dos inimigos e pagam níveis e a forja. Se você cair, ficam no chão: busque antes de cair de novo.
+  Fôlego          a barra verde. Atacar e rolar gastam. Rolar atravessa golpes: as marcas no chão avisam onde vai bater.
+  Frasco (Q)      goles de cura. Cacos de frasco aumentam a conta. Sem goles, Q usa as poções.
+  Postura         a linha amarela embaixo da vida do chefe. Quando enche, ele cai atordoado.
+  Tomé            reforça armas até +5 com lascas de estrela.      Folha amarga cura veneno.
+  Segredos        paredes que soltam poeira quebram com um golpe. Há atalhos que só abrem por dentro, um chefe opcional e 3 finais.
+  Nova jornada    depois de um final, recomeça mais difícil com os seus níveis e itens.
+
+A QUEBRA-MUNDOS (só existe por comando)
+  F1, escreva  cosmica  e Enter. O console fecha sozinho e a espada já vem na mão.
+  J   corte que atravessa tudo e quebra casas, árvores, paredes, cercas e portões. O primeiro golpe abre a cutscene.
+  K   parte o mundo: a cutscene inteira, quantas vezes quiser. E ou Esc pulam.
+  Com ela você anda sobre a água. O que foi quebrado volta quando você muda de mapa (o portão do Rei fica aberto).
+  Aviso: a cutscene tem clarões fortes.
+
+CONSOLE DE ADMIN
+F1 (ou a tecla ', embaixo do Esc) abre e fecha. Tab completa a palavra, setas repetem o que já foi escrito.
+Atalhos sem abrir o console:  F2 +5 poções   F3 cura tudo   F4 modo deus
+
+  ajuda [comando]          lista tudo ou explica um comando
+  pocao 10                 dá poções             eter 3            dá éteres
+  dar tudo                 todos os equipamentos dar anel rubro    dá um item     itens   lista os nomes
+  tirar pocao 2            tira da mochila       ouro 500          soma ouro
+  curar                    vida e magia cheias   vida 5            muda a vida
+  nivel 10                 muda o nível          almas 5000        dá almas
+  deus                     não perde vida        infinito          magia e poções não acabam
+  cosmica                  dá a Quebra-Mundos (tirar quebra-mundos devolve a espada velha)
+  fantasma                 atravessa paredes     dano 10           multiplica o seu dano
+  velocidade 2             anda mais rápido      tempo 0.5         câmera lenta
+  ir brejo                 vila, anciao, loja, floresta, lamina, caverna, chave, chefe, trono, santuario, brejo,
+                           catacumba, mosteiro, forja, cidadela, observatorio, vazio  (estes pulam para o segundo ato)
+  ir 12 8                  vai para um bloco     onde              mostra onde você está
+  criar esqueleto 3        gosma, gosma-vermelha, morcego, esqueleto
+                           afogado, sapo, guerreiro, espectro, monge, lobo, forjado, salamandra, cavaleiro, arqueiro, sombra, olho
+  matar                    limpa o mapa          chefe             traz o Rei Sombrio de volta
+  chefe neva               lodo, ossario, neva, peregrino, fole, solelua, baltazar, noite: leva até a porta de cada um
+  especial                 o chefe da luta usa agora o golpe especial, com a cutscene inteira (nos gêmeos: especial sol, especial lua)
+  fogueiras                acende todas          cair              derruba você, para testar
+  feito                    lista os acontecimentos da história; feito lodo marca ou desmarca um
+  baus                     enche os baús         missao 2          pula na história (0 a 3)
+  shader reflexo           liga e desliga efeitos (shader sozinho mostra a lista)
+  shader recarregar        aplica mudanças nos .glsl com o jogo aberto
+  volume 50   salvar   limpar
+  reiniciar sim            recomeça o jogo todo do zero, com os poderes desligados
+  reiniciar voltar         desfaz: traz de volta o jogo de antes (as cópias ficam na pasta save)
+  fps                      esconde ou mostra os quadros por segundo no topo da tela
+  normal                   desliga os poderes e volta hitbox, ataque, esquiva e inimigos ao normal
+
+  HITBOX E TEMPOS (valem até fechar o jogo)
+  hitbox                   mostra as áreas de acerto. Azul: você. Amarelo: onde o inimigo apanha.
+                           Vermelho: fere você (laranja: vai ferir). Verde: o seu golpe
+  hitbox heroi 0.5         muda o tamanho do seu corpo          hitbox inimigos 2   o dos inimigos     hitbox normal
+  visao                    mostra o campo de visão dos inimigos. Cinza: não viu você. Amarelo: desconfiado. Vermelho: caçando
+  ataque                   mostra os números da arma na mão
+  ataque tempo 0.2         duração do golpe inteiro, em segundos
+  ataque preparo 0.05      só uma parte dele: preparo, corte (quando fere) ou retorno
+  ataque alcance 40        até onde chega      ataque abertura 360   o ângulo      ataque folego 5   quanto cansa
+  ataque normal            volta aos números de cada arma
+  esquiva tempo 0.4        quanto dura (nada acerta você)       esquiva velocidade 300     esquiva espera 0.2
+  protecao 2               segundos sem levar dano depois de apanhar
+  inimigos 0.5             ritmo dos inimigos: 0.5 é metade, 2 é o dobro, 0 para todos
+                           (0.8 deixa as lutas mais fáceis; 1 é o normal)
+
+ONDE MEXER
+  src/dados.cpp      itens, mapas desenhados com letras, baús, cores de cada lugar
+  src/mapas.cpp      as 8 áreas do segundo ato, baús, pedras gravadas e fogueiras
+  src/seres.cpp      herói, tabela de inimigos (Enemy::kinds) e o Rei Sombrio
+  src/criaturas.cpp  como os inimigos do segundo ato lutam        src/chefes.cpp   os chefes, golpe por golpe
+  src/coisas.cpp     fogueiras, altares, alavancas, portas, névoa e as marcas no chão
+  src/historia.cpp   falas, missão, loja, final
+  src/console.cpp    comandos de admin (a tabela COMMANDS fica no fim)
+  src/hud.cpp, src/mochila.cpp   telas e inventário
+  src/mundo.cpp      mapa, colisão, luzes e partículas
+  src/video.cpp      placa de vídeo e texto          src/som.cpp, src/entrada.cpp   som e teclas
+  src/cena.cpp       a cutscene da Quebra-Mundos, com os tempos no topo     src/especial.cpp   as cutscenes dos chefes
+                     Tempos em FULL e BRIEF. As imagens são art/cena_*.png, pintadas em 640x360. O pincel (pano, metal, osso, pedra, fogo)
+                     é ferramentas/Tela.cs, e cada chefe tem o seu arquivo lá: PintaRei, PintaLodo, PintaOssario, PintaNeva, PintaFole,
+                     PintaSol (os gêmeos), PintaPeregrino, PintaBaltazar e PintaNoite. Para refazer só uma, use o comando do fim
+                     deste arquivo com -what cena_neva (ou cena2d, todas). O nome do golpe é parte do desenho: mude em Placa("..."),
+                     no arquivo do chefe. A frase embaixo dele fica em motto(), em src/chefes.cpp
+  DIFICULDADE        chefes: TOUGH, HARM, FAST, REST e CHAIN no topo de src/chefes.cpp. Inimigos: os mesmos nomes em src/seres.cpp
+  shaders/ (GLSL)    luz: luz e sombras   chao: chão, água, reflexo e rachadura   sprite: personagens e vento
+                     pos: névoa, brilho, raios de sol, cores   espaco: galáxia, planeta, estrelas   cena: cacos e acabamento
+  ferramentas/Pacote.cs  junta tudo num .exe só. Compile em Release e depois, nesta pasta, no PowerShell:
+                     powershell -ExecutionPolicy Bypass -File ferramentas\build.ps1 -proj $PWD -prev $PWD\bin\Pacote -what pacote
+  ferramentas/       programa em C# que desenhou a arte e o som. O herói com cada arma está em Armas.cs. Exemplo, nesta pasta, no PowerShell:
+                     powershell -ExecutionPolicy Bypass -File ferramentas\build.ps1 -proj $PWD -prev $env:TEMP -what cosmos,cosmosom
