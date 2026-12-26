@@ -20,6 +20,7 @@ struct Target {
 struct Motor {
 	virtual ~Motor() = default;
 	virtual bool init(bool debug, std::string& error) = 0;
+	virtual bool slow() const { return false; }
 	virtual bool shaders(std::string& error) = 0;
 	virtual std::string card() const = 0;
 	virtual unsigned texture(int w, int h, Format f, const void* px) = 0;

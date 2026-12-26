@@ -1,5 +1,6 @@
 #include "alto.h"
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <dlfcn.h>
 #include <mutex>
@@ -9,7 +10,7 @@ namespace alto {
 struct Voice {
 	Wave w;
 	bool loop = false, done = false;
-	double at = 0, step = 1, played = 0;
+	double at = 0, step = 1, played = 0, sent = 0;
 	float now = 0, to = 0;
 };
 
@@ -32,8 +33,10 @@ std::mutex lock;
 std::thread worker;
 std::atomic<bool> alive{false};
 std::atomic<float> general{1.0f};
-std::atomic<double> lag{0};
+double lag = 0, mark = 0;
 std::vector<Voice*> voices;
+
+double clock_now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 template <class F> bool find(void* lib, const char* name, F& f) { return (f = reinterpret_cast<F>(dlsym(lib, name))) != nullptr; }
 
@@ -100,10 +103,13 @@ void work() {
 		const float to = general;
 		for (int i = 0; i < BLOCK * 2; i++) out[i] = (int16_t)std::lround(std::clamp(sum[i] * (vol + (to - vol) * (i / 2) / BLOCK), -1.0f, 1.0f) * 32767);
 		vol = to;
+		double wait = 0;
 		if (pulse) {
 			int why = 0;
 			if (pulse_write(pulse, out.data(), out.size() * 2, &why) < 0) return;
-			lag = pulse_delay(pulse, &why) / 1e6;
+			why = 0;
+			const uint64_t late = pulse_delay(pulse, &why);
+			if (why == 0) wait = late / 1e6;
 		} else {
 			const int16_t* p = out.data();
 			for (long left = BLOCK; left > 0 && alive;) {
@@ -111,9 +117,13 @@ void work() {
 				if (n < 0 && alsa_recover(alsa, (int)n, 1) < 0) return;
 				if (n > 0) { left -= n; p += n * 2; }
 			}
-			long wait = 0;
-			if (alsa_delay(alsa, &wait) >= 0) lag = std::max(0L, wait) / (double)RATE;
+			long late = 0;
+			if (alsa_delay(alsa, &late) >= 0) wait = std::max(0L, late) / (double)RATE;
 		}
+		std::lock_guard<std::mutex> hold(lock);
+		lag = wait;
+		mark = clock_now();
+		for (Voice* v : voices) v->sent = v->played;
 	}
 }
 }
@@ -156,7 +166,7 @@ bool over(Voice* v) {
 }
 double heard(Voice* v) {
 	std::lock_guard<std::mutex> hold(lock);
-	return std::max(0.0, v->played - lag * RATE * v->step);
+	return std::max(0.0, v->sent - std::max(0.0, lag - (clock_now() - mark)) * RATE * v->step);
 }
 void stop(Voice* v) {
 	std::lock_guard<std::mutex> hold(lock);

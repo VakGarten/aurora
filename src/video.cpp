@@ -113,20 +113,32 @@ bool init(bool test, const std::string& want, std::string& error) {
 #ifdef _DEBUG
 	debug = true;
 #endif
-	if (want != "opengl") {
-		std::string why;
+	std::string why;
+	auto start_vulkan = [&] {
 		gpu = motor::vulkan();
 		engine_name = "vulkan";
-		if (!gpu->init(debug, why)) {
+		if (gpu->init(debug, why)) return true;
+		gpu.reset();
+		return false;
+	};
+	bool slow = false;
+	if (want != "opengl") {
+		if (!start_vulkan()) {
 			engine_note = why;
-			gpu.reset();
 			if (want == "vulkan!") { error = "Vulkan: " + why; return false; }
+		} else if (want != "vulkan!" && gpu->slow()) {
+			slow = true;
+			engine_note = "o Vulkan daqui usa o processador, sem a placa de vídeo";
+			gpu.reset();
 		}
 	}
 	if (!gpu) {
 		gpu = motor::opengl();
 		engine_name = "opengl";
-		if (!gpu->init(debug, error)) { gpu.reset(); return false; }
+		if (!gpu->init(debug, error)) {
+			gpu.reset();
+			if (!slow || !start_vulkan()) return false;
+		}
 	}
 	ray_tex = gpu->texture(RAYS, ROWS, motor::R32F, nullptr);
 	const V2i now = sistema::size();

@@ -475,7 +475,7 @@ struct King : Guardian {
 	}
 };
 
-// ---------- 1. Lodo, o Jardineiro Voraz ----------
+// lodo boss
 struct Lodo : Guardian {
 	Lodo() : Guardian("lodo", "Lodo, o Jardineiro Voraz", "music_besta", "lodo", 480, 15, 900, 36, 21, 15, "lodo", "8fbf3a") { poise_max = 110; }
 	void bite(float t) {

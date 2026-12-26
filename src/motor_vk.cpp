@@ -277,6 +277,8 @@ struct Vulkan : Motor {
 		return best >= 0;
 	}
 
+	bool slow() const override { return props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU; }
+
 	bool init(bool, std::string& error) override {
 		auto find = (PFN_vkGetInstanceProcAddr)sistema::vk_start();
 		if (!find) { error = "este computador não tem Vulkan"; return false; }

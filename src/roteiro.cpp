@@ -161,7 +161,7 @@ void step() {
 	if (!on) return;
 	frame++;
 	if (began == 0) began = millis();
-	const float dt = 1 / 60.0f;
+	const float dt = story::real_dt > 0 ? story::real_dt : 1 / 60.0f;
 	if (talk) {                                   // passa todas as falas
 		if (hud.mode == Hud::NONE || hud.mode == Hud::MENU || hud.mode == Hud::BAG || (hud.mode == Hud::PAGE && !hud.options.empty())) talk = false;
 		else { if (frame % 12 == 0) input::tap(INTERACT); return; }
